@@ -33,7 +33,7 @@ public class GuardaEsquema {
         boolean h2 = url.startsWith("jdbc:h2:");
         if (!h2 && (DESTRUCTIVOS.contains(ddlAuto.toLowerCase()) || "always".equalsIgnoreCase(initMode))) {
             throw new IllegalStateException("Configuración peligrosa: ddl-auto=" + ddlAuto + " y sql.init.mode=" + initMode
-                    + " contra " + url + ". Fuera de H2 usa JPA_DDL_AUTO=none y SQL_INIT_MODE=never (perfil sqlserver).");
+                    + " contra " + url + ". Fuera de H2 usa JPA_DDL_AUTO=none y SQL_INIT_MODE=never (valores por defecto).");
         }
     }
 }

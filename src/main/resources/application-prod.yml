@@ -1,7 +1,10 @@
 # Producción: java -jar app.jar --spring.profiles.active=prod
-# Idéntico a desarrollo salvo el servidor de CNTSEC. Credenciales siempre por CNTSEC_USER y CNTSEC_PASSWORD.
-# Si la BD propia de la API también va en SQL Server, combina perfiles: --spring.profiles.active=prod,sqlserver
+# Idéntico a desarrollo salvo el servidor: FNTSRV17 para CNTSEC y para las tablas propias (esquema agenteia).
+# Credenciales siempre por variables de entorno (CNTSEC_USER / CNTSEC_PASSWORD; DB_USER / DB_PASSWORD si se separan).
 cntsec:
   datasource:
-    # Nombre del servidor SQL Server de CNTSEC en producción (reemplazar SERVIDOR_PRODUCCION o definir CNTSEC_HOST)
-    host: ${CNTSEC_HOST:SERVIDOR_PRODUCCION}
+    host: ${CNTSEC_HOST:FNTSRV17}
+
+agenteia:
+  datasource:
+    host: ${DB_HOST:FNTSRV17}

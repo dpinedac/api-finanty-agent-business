@@ -1,6 +1,7 @@
 package pe.cobranza.api.llamada;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.Nationalized;
 import java.time.LocalDateTime;
 
 @Entity
@@ -31,9 +32,11 @@ public class ResultadoLlamada {
     private String guionHash;
     /** Transcripción completa de la conversación (aditivo). */
     @Lob
+    @Nationalized // nvarchar(max) en specs/sql/esquema_propio.sql
     private String transcripcion;
     /** Resumen estructurado en JSON, definido por cada perfil del agente (aditivo). */
     @Lob
+    @Nationalized // nvarchar(max) en specs/sql/esquema_propio.sql
     private String resumenEstructurado;
     private LocalDateTime creadoEn = LocalDateTime.now();
 

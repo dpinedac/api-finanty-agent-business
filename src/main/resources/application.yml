@@ -6,21 +6,35 @@ spring:
   application:
     name: business-api
   datasource:
-    # BD PROPIA de la API (llamadas, eventos, resultados, validaciones, promesas, rellamadas).
-    # En desarrollo H2 en memoria; con el perfil sqlserver las mismas variables apuntan a una BD propia en SQL Server.
-    # Nunca apuntes esta URL a CNTSEC: CNTSEC se consulta con la fuente de datos `cntsec` de abajo.
-    url: ${DB_URL:jdbc:h2:mem:cobranza;DB_CLOSE_DELAY=-1}
-    username: ${DB_USER:sa}
-    password: ${DB_PASSWORD:}
+    # BD PROPIA de la API (llamadas, eventos, resultados, promesas, rellamadas y depósito de configuración del
+    # agente): esquema `agenteia` de la BD CNTSEC, separado de las tablas de CobraTwo (dbo), que se consultan con la
+    # fuente de datos `cntsec` de abajo. Desarrollo: FNTSRVD4. Producción: perfil `prod` (FNTSRV17).
+    # Las tablas las crean specs/sql/esquema_propio.sql y specs/sql/config_agente.sql; la API no toca el esquema.
+    # Sin red: perfil `h2` (H2 en memoria con datos sintéticos). Las pruebas siempre usan H2 (application-test.yml).
+    url: ${DB_URL:jdbc:sqlserver://${agenteia.datasource.host}:1433;databaseName=${agenteia.datasource.base};encrypt=true;trustServerCertificate=true}
+    # Por defecto, las mismas credenciales de CNTSEC (misma BD); se pueden separar con DB_USER y DB_PASSWORD.
+    username: ${DB_USER:${cntsec.datasource.username}}
+    password: ${DB_PASSWORD:${cntsec.datasource.password}}
   jpa:
     hibernate:
-      # Solo para H2; GuardaEsquema aborta el arranque si hay create-drop/update contra otra BD.
-      ddl-auto: ${JPA_DDL_AUTO:create-drop}
+      # El esquema lo crean los scripts; GuardaEsquema aborta el arranque si hay create-drop/update fuera de H2.
+      ddl-auto: ${JPA_DDL_AUTO:none}
+    properties:
+      hibernate:
+        # Todas las entidades propias viven en el esquema agenteia.
+        default_schema: ${DB_ESQUEMA:agenteia}
     open-in-view: false
     defer-datasource-initialization: true
   sql:
     init:
-      mode: ${SQL_INIT_MODE:always}
+      # Sin datos sintéticos fuera de H2 (data.sql solo en el perfil h2 y en las pruebas).
+      mode: ${SQL_INIT_MODE:never}
+
+# Servidor y base de la BD propia (esquema agenteia). El perfil `prod` cambia el servidor a FNTSRV17.
+agenteia:
+  datasource:
+    host: ${DB_HOST:FNTSRVD4}
+    base: ${DB_BASE:CNTSEC}
 
 # Core de cobranza CobraTwo (BD CNTSEC). Fuente de datos de SOLO LECTURA salvo el registro de gestión.
 # Desarrollo: servidor FNTSRVD4. Producción: perfil `prod` (application-prod.yml), que solo cambia el servidor.

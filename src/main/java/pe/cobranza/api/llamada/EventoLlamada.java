@@ -1,6 +1,7 @@
 package pe.cobranza.api.llamada;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.Nationalized;
 import java.time.LocalDateTime;
 
 /** Herramienta ejecutada por el agente durante la llamada, con sus argumentos y su respuesta en JSON. */
@@ -15,9 +16,11 @@ public class EventoLlamada {
     private String herramienta;
     /** JSON serializado tal como lo envió el agente. */
     @Lob
+    @Nationalized // nvarchar(max) en specs/sql/esquema_propio.sql
     private String argumentos;
     /** JSON serializado tal como lo envió el agente. */
     @Lob
+    @Nationalized // nvarchar(max) en specs/sql/esquema_propio.sql
     private String respuesta;
     /** Momento de la ejecución (columna propia para no usar la palabra reservada TIMESTAMP). */
     @Column(name = "ocurrido_en", nullable = false)

@@ -4,7 +4,7 @@ Este repositorio es la pieza **business-api** del producto Agente Conversacional
 
 ## Stack
 
-Java 21 + Spring Boot 4 (Web MVC, Data JPA, Validation). BD propia en **SQL Server** (perfil `sqlserver`) en desarrollo y producción; **H2** en memoria solo para las pruebas (`./mvnw test`).
+Java 21 + Spring Boot 4 (Web MVC, Data JPA, Validation). Tablas propias en **SQL Server**, esquema `agenteia` de la BD CNTSEC (desarrollo FNTSRVD4, producción FNTSRV17 con el perfil `prod`); **H2** en memoria solo para las pruebas (`./mvnw test`) y el perfil `h2` sin red.
 
 ## Contrato
 
@@ -15,41 +15,41 @@ El contrato OpenAPI 3.1 está en [`specs/openapi.yaml`](specs/openapi.yaml) y se
 Requiere JDK 21 o superior. Maven viene incluido con el wrapper (`mvnw` / `mvnw.cmd`), así que no hace falta tenerlo en el PATH.
 
 ```bash
-./mvnw spring-boot:run -Dspring-boot.run.profiles=sqlserver      # desarrollo: BD de desarrollo (ver sección siguiente)
-# o: ./mvnw package && java -jar target/business-api-0.1.0.jar --spring.profiles.active=sqlserver
+./mvnw spring-boot:run                                   # desarrollo: esquema agenteia en FNTSRVD4 (ver sección siguiente)
+# o: ./mvnw package && java -jar target/business-api-0.1.0.jar   (producción: --spring.profiles.active=prod)
 # pruebas (siempre H2): ./mvnw test
 ```
 
 Si `JAVA_HOME` apunta a otra versión, exporta `JAVA_HOME` hacia un JDK 21 antes de ejecutar el wrapper.
 
-Queda en `http://localhost:8085` (`SERVER_PORT`). Sin perfil activo la API arranca con H2 en memoria y datos sintéticos; ese modo es solo un respaldo para trabajar sin red, no el camino de desarrollo.
+Queda en `http://localhost:8085` (`SERVER_PORT`). Sin red: perfil `h2` (H2 en memoria con datos sintéticos), solo como respaldo.
 
 ## Desarrollo contra la BD de desarrollo
 
-En desarrollo la API usa la **BD propia de desarrollo en SQL Server**, nunca H2 y nunca CNTSEC. El perfil `sqlserver` (`application-sqlserver.yml`) lee la conexión de variables de entorno y deja el esquema en manos de los scripts (`ddl-auto: none`, sin datos sintéticos). `GuardaEsquema` sigue abortando el arranque si alguien configura `create-drop` o `SQL_INIT_MODE=always` fuera de H2.
+Las tablas propias de la API (llamadas, eventos, resultados, promesas, rellamadas, clientes y deudas de negociación y el depósito de configuración del agente) viven en el **esquema `agenteia` de la BD CNTSEC**, separadas de las tablas de CobraTwo (`dbo`), que la API solo lee. Sin perfil la API apunta a **FNTSRVD4**; el perfil `prod` cambia el servidor a **FNTSRV17**. Hibernate no toca el esquema (`ddl-auto: none`, sin datos sintéticos) y `GuardaEsquema` aborta el arranque si alguien configura `create-drop` o `SQL_INIT_MODE=always` fuera de H2.
 
-1. Crear el esquema una sola vez en la BD de desarrollo, en este orden:
-   1. [`specs/sql/esquema_propio.sql`](specs/sql/esquema_propio.sql): las siete tablas propias (`cliente`, `deuda`, `promesa_pago`, `llamada`, `evento_llamada`, `resultado_llamada`, `rellamada`) con PK, FK e índices. Idempotente.
-   2. (Obsoleto, opcional) `specs/sql/config_agente.sql`: solo si aún se usan los endpoints `/api/v1/configuracion-agente`; ese dominio se retirará porque agent-voice tendrá su propio PostgreSQL.
-2. Definir las variables en el entorno (sin valores en el repositorio):
+1. Crear el esquema y las tablas una sola vez por servidor (idempotentes; ambos crean `agenteia` si no existe), en este orden:
+   1. [`specs/sql/esquema_propio.sql`](specs/sql/esquema_propio.sql): las ocho tablas del núcleo (`cliente`, `deuda`, `promesa_pago`, `promesa_campana`, `llamada`, `evento_llamada`, `resultado_llamada`, `rellamada`) con PK, FK e índices.
+   2. [`specs/sql/config_agente.sql`](specs/sql/config_agente.sql): las cuatro tablas del depósito de configuración del agente.
+
+   En FNTSRVD4 ya están creadas (2026-11-26). En FNTSRV17 se ejecutan los mismos dos scripts.
+2. Credenciales por entorno (sin valores en el repositorio). Por defecto la BD propia usa las mismas de CNTSEC:
 
    ```bash
-   export DB_URL='jdbc:sqlserver://<servidor>:1433;databaseName=<bd_propia_dev>;encrypt=true;trustServerCertificate=true'
-   export DB_USER='<usuario>'
-   export DB_PASSWORD='<contraseña>'
-   export CNTSEC_USER='<usuario_cntsec>'
-   export CNTSEC_PASSWORD='<contraseña_cntsec>'   # CNTSEC_HOST ya apunta al servidor de desarrollo
+   export CNTSEC_USER='<usuario>'
+   export CNTSEC_PASSWORD='<contraseña>'
+   # Opcionales: DB_USER / DB_PASSWORD (otras credenciales para agenteia), DB_HOST, DB_BASE (CNTSEC), DB_ESQUEMA (agenteia) o DB_URL completa
    export COBRANZA_API_KEY='<clave_compartida_con_el_agente>'
    ```
 
-3. Arrancar con el perfil:
+3. Arrancar:
 
    ```bash
-   ./mvnw spring-boot:run -Dspring-boot.run.profiles=sqlserver
-   # o con el jar: java -jar target/business-api-0.1.0.jar --spring.profiles.active=sqlserver
+   ./mvnw spring-boot:run                                   # desarrollo (FNTSRVD4)
+   java -jar target/business-api-0.1.0.jar --spring.profiles.active=prod   # producción (FNTSRV17)
    ```
 
-El script se comprueba en cada `./mvnw test`: `EsquemaPropioSqlServerTest` lo ejecuta en H2 en modo `MSSQLServer` y hace que Hibernate, con el dialecto de SQL Server, valide el esquema contra las entidades (`ddl-auto: validate`) y compare columna a columna. Con `docker compose` del workspace, el servicio `business-api` recibe estas mismas variables y `SPRING_PROFILES_ACTIVE=sqlserver`.
+El script se comprueba en cada `./mvnw test`: `EsquemaPropioSqlServerTest` lo ejecuta en H2 en modo `MSSQLServer` y hace que Hibernate, con el dialecto de SQL Server, valide el esquema contra las entidades (`ddl-auto: validate`) y compare columna a columna. Con `docker compose` del workspace, el servicio `business-api` recibe estas mismas variables.
 
 ## Autenticación
 
@@ -69,10 +69,10 @@ Toda clave, URL o parámetro se lee de variables de entorno con placeholders en 
 |---|---|---|---|
 | `COBRANZA_API_KEY` | `cobranza.api-key` | `dev-key-cambiar` | Clave compartida con el agente (`X-API-Key`) |
 | `SERVER_PORT` | `server.port` | `8085` | Puerto HTTP |
-| `DB_URL` | `spring.datasource.url` | H2 en memoria (solo respaldo sin perfil) | BD **propia** de la API en SQL Server con el perfil `sqlserver` (clientes, deudas, promesas, llamadas, eventos, resultados, rellamadas). Nunca CNTSEC. Las pruebas la ignoran: usan siempre H2 (perfil `test`) |
-| `DB_USER` | `spring.datasource.username` | `sa` | Usuario de la BD propia (obligatorio con `sqlserver`) |
-| `DB_PASSWORD` | `spring.datasource.password` | vacío | Contraseña de la BD propia (obligatoria con `sqlserver`) |
-| `JPA_DDL_AUTO` / `SQL_INIT_MODE` | `spring.jpa.hibernate.ddl-auto` / `spring.sql.init.mode` | `create-drop` / `always` (sin perfil); `none` / `never` con `sqlserver` | Solo válidos con H2; `GuardaEsquema` aborta el arranque si se usan contra otra BD. El esquema de SQL Server lo crea `specs/sql/esquema_propio.sql` |
+| `DB_URL` | `spring.datasource.url` | `jdbc:sqlserver://${DB_HOST}:1433;databaseName=${DB_BASE};...` | URL completa de la BD propia; normalmente basta con `DB_HOST` (FNTSRVD4; FNTSRV17 con `prod`) y `DB_BASE` (CNTSEC). Las pruebas la ignoran: usan siempre H2 (perfil `test`) |
+| `DB_USER` / `DB_PASSWORD` | `spring.datasource.username` / `password` | las de CNTSEC (`CNTSEC_USER` / `CNTSEC_PASSWORD`) | Credenciales de las tablas propias, si se separan de las de CNTSEC |
+| `DB_ESQUEMA` | `spring.jpa.properties.hibernate.default_schema` | `agenteia` | Esquema de las tablas propias |
+| `JPA_DDL_AUTO` / `SQL_INIT_MODE` | `spring.jpa.hibernate.ddl-auto` / `spring.sql.init.mode` | `none` / `never` (`create-drop` / `always` solo en el perfil `h2` y en las pruebas) | `GuardaEsquema` aborta el arranque si se usan valores destructivos fuera de H2. El esquema lo crean los scripts de `specs/sql` |
 | `CNTSEC_HOST` | `cntsec.datasource.host` | `FNTSRVD4` (desarrollo) | Servidor SQL Server de CNTSEC. El perfil `prod` (`application-prod.yml`) cambia solo este valor |
 | `CNTSEC_URL` | `cntsec.datasource.url` | `jdbc:sqlserver://${CNTSEC_HOST}:1433;databaseName=CNTSEC;...` | URL completa; solo hace falta para una BD distinta, por ejemplo sin red: `jdbc:h2:mem:cntsec;MODE=MSSQLServer;DB_CLOSE_DELAY=-1` |
 | `CNTSEC_USER` / `CNTSEC_PASSWORD` | `cntsec.datasource.username` / `password` | vacío | Credenciales de CNTSEC; nunca en el repositorio |
@@ -115,7 +115,7 @@ Flujo del validador en una llamada: el discador consulta `GET /clientes/{documen
 
 ## Configuración del agente (depósito versionado) — OBSOLETO
 
-> **Se retirará.** agent-voice tendrá su propio PostgreSQL para prompts, guion y configuración, así que este dominio (`pe.cobranza.api.configuracionagente`), sus endpoints y `specs/sql/config_agente.sql` quedan obsoletos. No forman parte del camino de desarrollo ni del esquema `esquema_propio.sql`; se conservan hasta que agent-voice migre.
+> Las tablas del depósito viven en el esquema `agenteia` junto al resto de tablas propias ([`specs/sql/config_agente.sql`](specs/sql/config_agente.sql)). La consola de agent-voice guarda aquí su configuración con `CONSOLA_ALMACEN=business_api` (modo del servidor): publicado, borradores y versiones de cada perfil y de la global.
 
 Los prompts, el guion y los `config.yaml` de cada perfil de agent-voice, más `global.yaml`, ya no viven en archivos del servidor del agente: se guardan en la **BD propia** de esta API, por **ámbito** (`global` o el nombre de un perfil: `validador`, `seguimiento`, `negociador` o los que se creen). Cada ámbito tiene versiones numeradas 1..n, inmutables (la publicada es la de mayor número) y a lo sumo un borrador. Una versión o borrador es un mapa `nombreArchivo -> contenido` con nombres permitidos `prompt.md`, `guion.json`, `config.yaml` y `global.yaml`, texto UTF-8 de hasta 256 KB por archivo. El ámbito cumple `^[a-z][a-z0-9_-]{0,31}$`. La consola de agent-voice escribe; agent-voice lee. Paquete `pe.cobranza.api.configuracionagente`.
 
@@ -134,7 +134,7 @@ Los prompts, el guion y los `config.yaml` de cada perfil de agent-voice, más `g
 
 Tablas (BD propia): `config_agente_version` (único `(ambito, numero)`) y `config_agente_version_archivo` (PK `(version_id, nombre)`); `config_agente_borrador` (PK `ambito`) y `config_agente_borrador_archivo` (PK `(ambito, nombre)`).
 
-> **Persistencia.** Sin perfil (H2 en memoria) la configuración **se pierde al reiniciar la API**; agent-voice la vuelve a sembrar desde sus archivos cuando el ámbito no existe (`GET /{ambito}` responde `404`). Con el perfil `sqlserver` las tablas solo existen si se ejecutó [`specs/sql/config_agente.sql`](specs/sql/config_agente.sql) (opcional y obsoleto).
+> **Persistencia.** La configuración persiste en SQL Server (esquema `agenteia`). Solo con el perfil `h2` se pierde al reiniciar la API; agent-voice la vuelve a sembrar desde sus archivos cuando el ámbito no existe (`GET /{ambito}` responde `404`).
 
 ## Política de descuentos
 
@@ -149,8 +149,8 @@ Se define en `src/main/resources/application.yml`, bajo `cobranza.politica`:
 
 La API tiene dos fuentes de datos:
 
-- **BD propia** (`DB_URL`): clientes y deudas de negociación, promesas, llamadas, eventos, resultados y rellamadas. SQL Server con el perfil `sqlserver` tanto en desarrollo (BD de desarrollo) como en producción; H2 solo en las pruebas. Las validaciones de teléfono no van aquí sino en `AGENTEIATT01` de CNTSEC.
-- **CNTSEC** (`CNTSEC_HOST`): la BD de CobraTwo. Por defecto el servidor de desarrollo `FNTSRVD4`; en producción se activa el perfil `prod` (`application-prod.yml`), que solo cambia el servidor (`--spring.profiles.active=prod`, o `prod,sqlserver` si la BD propia también va en SQL Server). Se consulta con SQL nativo (`pe.cobranza.api.cntsec`), con un pool de **solo lectura** salvo que se habilite el registro de gestión. Nunca se crean tablas ahí.
+- **BD propia** (esquema `agenteia` de CNTSEC): clientes y deudas de negociación, promesas, llamadas, eventos, resultados, rellamadas y depósito de configuración del agente. FNTSRVD4 en desarrollo y FNTSRV17 en producción; H2 solo en las pruebas y el perfil `h2`. Las validaciones de teléfono no van aquí sino en `AGENTEIATT01` (dbo) de CNTSEC.
+- **CNTSEC** (`CNTSEC_HOST`): la BD de CobraTwo. Por defecto el servidor de desarrollo `FNTSRVD4`; el perfil `prod` (`application-prod.yml`) cambia el servidor a `FNTSRV17` para CNTSEC y para `agenteia`. Se consulta con SQL nativo (`pe.cobranza.api.cntsec`), con un pool de **solo lectura** salvo que se habilite el registro de gestión. La API nunca crea tablas en `dbo`.
 
 Tablas de CNTSEC que usa el validador (nomenclatura CobraTwo, sinónimo legible entre paréntesis):
 
@@ -167,9 +167,9 @@ Para desarrollo o pruebas sin acceso a la red: `CNTSEC_URL=jdbc:h2:mem:cntsec;MO
 
 ## SQL Server (BD propia)
 
-Un único camino: **desarrollo y producción = SQL Server con el perfil `sqlserver`; pruebas = H2**. El perfil lee `DB_URL`, `DB_USER` y `DB_PASSWORD` del entorno (no hay credenciales en el repositorio), Hibernate no toca el esquema (`ddl-auto: none`) y no se cargan datos sintéticos. `DB_URL` no debe apuntar a CNTSEC.
+Un único camino: **desarrollo y producción = SQL Server, esquema `agenteia` de CNTSEC (FNTSRVD4 / FNTSRV17); pruebas = H2**. Las credenciales llegan por entorno (no hay credenciales nuevas en el repositorio), Hibernate no toca el esquema (`ddl-auto: none`) y no se cargan datos sintéticos.
 
-El esquema lo crea [`specs/sql/esquema_propio.sql`](specs/sql/esquema_propio.sql), idempotente y con tipos coherentes con las entidades JPA (`nvarchar`, `datetime2`, `nvarchar(max)` para transcripción, resumen estructurado y JSON de eventos, `numeric(12,2)` para montos):
+El esquema lo crean [`specs/sql/esquema_propio.sql`](specs/sql/esquema_propio.sql) y [`specs/sql/config_agente.sql`](specs/sql/config_agente.sql), idempotentes y con tipos coherentes con las entidades JPA (`nvarchar`, `datetime2`, `nvarchar(max)` para transcripción, resumen estructurado, JSON de eventos y archivos de configuración, `numeric(12,2)` para montos):
 
 | Tabla | Entidad | Índices además de la PK |
 |---|---|---|
@@ -181,11 +181,11 @@ El esquema lo crea [`specs/sql/esquema_propio.sql`](specs/sql/esquema_propio.sql
 | `resultado_llamada` | `ResultadoLlamada` | `call_id`; `documento, creado_en` |
 | `rellamada` | `Rellamada` | `estado, fecha_hora`; `documento`; `call_id` |
 
-`EsquemaPropioSqlServerTest` garantiza que el script y las entidades no se desalineen: lo ejecuta en H2 (`MODE=MSSQLServer`), valida con Hibernate y el dialecto de SQL Server (`ddl-auto: validate`) y comprueba que no falte ni sobre ninguna columna. Al añadir o cambiar una entidad hay que actualizar el script (y aplicarlo a la BD de desarrollo) o la prueba falla. Para producción se ejecuta el mismo script en la BD propia de producción y se combinan perfiles: `--spring.profiles.active=prod,sqlserver`.
+`EsquemaPropioSqlServerTest` garantiza que los scripts y las entidades no se desalineen: los ejecuta en H2 (`MODE=MSSQLServer`, esquema `agenteia`), valida el núcleo con Hibernate y el dialecto de SQL Server (`ddl-auto: validate`) y comprueba que no falte ni sobre ninguna columna en las doce tablas. Al añadir o cambiar una entidad hay que actualizar el script (y aplicarlo en FNTSRVD4 y FNTSRV17) o la prueba falla.
 
 ## Datos sintéticos
 
-Solo con H2 (pruebas y arranque sin perfil) se cargan desde `src/main/resources/data.sql`; en la BD de desarrollo las tablas `cliente` y `deuda` nacen vacías. Son datos ficticios: nunca uses datos reales de deudores en desarrollo (Ley 29733).
+Solo con H2 (pruebas y perfil `h2`) se cargan desde `src/main/resources/data.sql`; en SQL Server las tablas `cliente` y `deuda` nacen vacías. Son datos ficticios: nunca uses datos reales de deudores en desarrollo (Ley 29733).
 
 | Documento | Nombre | Año de nacimiento | Deudas |
 |---|---|---|---|
@@ -193,7 +193,7 @@ Solo con H2 (pruebas y arranque sin perfil) se cargan desde `src/main/resources/
 | 70123456 | María Quispe Huamán | 1992 | 1 (S/ 2,100, 450 días de mora) |
 | 10293847 | Jorge Salazar Prado | 1978 | 2 (S/ 15,200, 1,250 días; S/ 6,400, 700 días) |
 
-En H2 los datos están en memoria: al reiniciar la API se borra todo lo registrado y puedes repetir la prueba. Con el perfil `sqlserver` lo registrado persiste en la BD de desarrollo.
+Con el perfil `h2` los datos están en memoria: al reiniciar la API se borra todo lo registrado y puedes repetir la prueba. Sin perfil lo registrado persiste en el esquema `agenteia` de FNTSRVD4.
 
 ## Pruebas
 
@@ -201,7 +201,7 @@ En H2 los datos están en memoria: al reiniciar la API se borra todo lo registra
 ./mvnw test
 ```
 
-Las pruebas corren **siempre en H2**: la clase base `PruebaApi` activa el perfil `test` (`src/test/resources/application-test.yml`), que fija la BD propia y la CNTSEC simulada en memoria con valores sin placeholders, así que `./mvnw test` nunca toca una BD real aunque el entorno tenga `DB_URL` o `SPRING_PROFILES_ACTIVE=sqlserver`. Cubren con MockMvc sobre el contexto completo (datos sintéticos) los endpoints, la compatibilidad del cuerpo original del resultado, la regresión de la fase 1, el contrato OpenAPI contra las rutas y catálogos del código, y `EsquemaPropioSqlServerTest` valida `specs/sql/esquema_propio.sql` contra las entidades.
+Las pruebas corren **siempre en H2**: la clase base `PruebaApi` activa el perfil `test` (`src/test/resources/application-test.yml`), que fija la BD propia y la CNTSEC simulada en memoria con valores sin placeholders, así que `./mvnw test` nunca toca una BD real aunque el entorno tenga `DB_URL` o `SPRING_PROFILES_ACTIVE` definidos. Cubren con MockMvc sobre el contexto completo (datos sintéticos) los endpoints, la compatibilidad del cuerpo original del resultado, la regresión de la fase 1, el contrato OpenAPI contra las rutas y catálogos del código, y `EsquemaPropioSqlServerTest` valida los scripts de `specs/sql` contra las entidades.
 
 ## Próximos endpoints
 
