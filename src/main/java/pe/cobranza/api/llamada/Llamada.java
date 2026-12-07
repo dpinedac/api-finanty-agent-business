@@ -26,6 +26,9 @@ public class Llamada {
     private LocalDateTime inicio = LocalDateTime.now();
     /** Se fija al registrar el resultado. */
     private LocalDateTime fin;
+    /** Parte de una llamada de prueba (cabecera X-Llamada-Prueba): se excluye de reportes y lecturas. */
+    @Column(name = "es_prueba", nullable = false)
+    private boolean esPrueba = false;
 
     protected Llamada() {}
 
@@ -48,4 +51,6 @@ public class Llamada {
     public LocalDateTime getInicio() { return inicio; }
     public LocalDateTime getFin() { return fin; }
     public void setFin(LocalDateTime fin) { this.fin = fin; }
+    public boolean isEsPrueba() { return esPrueba; }
+    public void marcarPrueba(boolean prueba) { this.esPrueba = prueba; }
 }

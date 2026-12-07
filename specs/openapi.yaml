@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: business-api · API de negocio de cobranza
-  version: 0.3.0
+  version: 0.4.0
   summary: Reglas de negocio y único escritor en base de datos del agente conversacional de cobranza.
   description: |
     API consumida por **agent-voice** (perfiles validador, seguimiento y negociador) y por **back-discador**
@@ -16,6 +16,11 @@ info:
     Con él se enlazan la llamada, sus eventos, la validación de teléfono, las promesas, las rellamadas y el resultado.
 
     Los cambios de contrato son aditivos: ningún cuerpo existente cambia de forma.
+
+    **Llamadas de prueba** (0.4.0): un supervisor puede originar desde el discador una llamada real de prueba.
+    agent-voice envía entonces la cabecera opcional `X-Llamada-Prueba: true` en cada escritura. Lo registrado queda
+    con `prueba = true` (columna `es_prueba`), el listado de rellamadas no lo devuelve por defecto, la validación no
+    se escribe en `AGENTEIATT01` y la promesa no cambia el estado de la deuda. Sin la cabecera, todo sigue igual.
   contact:
     name: Finanty · Sistemas
 servers:
@@ -276,7 +281,11 @@ paths:
       tags: [Promesas]
       operationId: registrarPromesa
       summary: Registra una promesa de pago
-      description: El monto se recalcula con la política vigente y la deuda pasa a `CON_PROMESA`.
+      description: |
+        El monto se recalcula con la política vigente y la deuda pasa a `CON_PROMESA`.
+        En una llamada de prueba (`X-Llamada-Prueba: true`) la promesa queda marcada y la deuda no cambia de estado.
+      parameters:
+        - $ref: '#/components/parameters/LlamadaPrueba'
       requestBody:
         required: true
         content:
@@ -328,6 +337,8 @@ paths:
       tags: [Promesas]
       operationId: registrarPromesaCampana
       summary: Registra una promesa de pago sobre la campaña de CobraTwo de la deuda
+      parameters:
+        - $ref: '#/components/parameters/LlamadaPrueba'
       description: |
         La deuda y la oferta salen solo de CobraTwo: el servidor vuelve a leer la campaña de la deuda (por defecto
         la de prioridad 1 y tipo `COBRANZA_GENERAL`) y recalcula el monto preaprobado; el agente no envía montos.
@@ -381,7 +392,11 @@ paths:
       tags: [Rellamadas]
       operationId: agendarRellamada
       summary: Agenda una rellamada
-      description: La `fechaHora` debe ser futura. Queda en estado `PENDIENTE` hasta que el discador la reprograme.
+      description: |
+        La `fechaHora` debe ser futura. Queda en estado `PENDIENTE` hasta que el discador la reprograme.
+        Con `X-Llamada-Prueba: true` queda marcada como prueba y el listado no la devuelve por defecto.
+      parameters:
+        - $ref: '#/components/parameters/LlamadaPrueba'
       requestBody:
         required: true
         content:
@@ -413,7 +428,15 @@ paths:
         Lista las rellamadas agendadas por el agente, ordenadas por `fechaHora` ascendente.
         - `pendientes=true` devuelve solo las de estado `PENDIENTE` (aún no tomadas por el discador).
         - `desde` y `hasta` acotan por `fechaHora` (ambos inclusivos, en hora local del servidor).
+        - Las rellamadas de llamadas de prueba se excluyen salvo `incluirPruebas=true`.
       parameters:
+        - name: incluirPruebas
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: Incluye las rellamadas agendadas en llamadas de prueba (auditoría). El discador no lo envía.
         - name: pendientes
           in: query
           required: false
@@ -467,6 +490,9 @@ paths:
       description: |
         Se invoca al iniciar la sesión del agente, antes del saludo. `callId` es el `uuid_llamada` del discador.
         `guionHash` identifica la versión del guion de campaña que interpretó el agente.
+        La llamada queda marcada como prueba con `prueba: true` o con la cabecera `X-Llamada-Prueba: true`.
+      parameters:
+        - $ref: '#/components/parameters/LlamadaPrueba'
       requestBody:
         required: true
         content:
@@ -596,8 +622,10 @@ paths:
         `transcripcion` (texto largo) y `resumenEstructurado` (objeto JSON libre).
         Si existe la llamada registrada con `POST /api/v1/llamadas`, se marca su fecha de fin.
         No exige que la llamada exista (compatibilidad con clientes previos).
+        Con `X-Llamada-Prueba: true` el resultado queda marcado como prueba.
       parameters:
         - $ref: '#/components/parameters/CallId'
+        - $ref: '#/components/parameters/LlamadaPrueba'
       requestBody:
         required: true
         content:
@@ -646,6 +674,10 @@ paths:
         `AGENTEIATT01` de CNTSEC: cliente, teléfono, fecha en que contestó, fecha en que colgó, duración,
         resumen, si es o no el cliente y fecha de registro. No escribe en las tablas de CobraTwo.
         `resultado` usa el subconjunto de tipificaciones propio de la validación.
+        En una llamada de prueba (`X-Llamada-Prueba: true`) **no se escribe en CNTSEC**: responde 201 con
+        `validacionId: null` para que el agente siga su flujo.
+      parameters:
+        - $ref: '#/components/parameters/LlamadaPrueba'
       requestBody:
         required: true
         content:
@@ -937,6 +969,16 @@ components:
       description: Clave compartida entre servicios. En el servidor se configura con la variable `COBRANZA_API_KEY`.
 
   parameters:
+    LlamadaPrueba:
+      name: X-Llamada-Prueba
+      in: header
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: |
+        `true` cuando la petición es parte de una llamada de prueba originada por un supervisor desde el discador.
+        Lo registrado queda marcado (`es_prueba`) y no se modifican datos del cliente (ver la descripción general).
     Documento:
       name: documento
       in: path
@@ -1260,6 +1302,7 @@ components:
           enum: [PENDIENTE, PROGRAMADA]
           description: '`PENDIENTE` hasta que el discador la tome. `PROGRAMADA` se reserva para un endpoint aditivo futuro.'
         creadaEn: { type: string, format: date-time }
+        prueba: { type: boolean, description: Agendada en una llamada de prueba. }
 
     IniciarLlamadaRequest:
       type: object
@@ -1271,6 +1314,7 @@ components:
         perfil: { $ref: '#/components/schemas/Perfil' }
         campana: { type: string, maxLength: 100, description: Identificador o nombre de la campaña del discador. }
         guionHash: { type: string, maxLength: 64, description: Hash (SHA-256 hex) del guion interpretado por el agente. }
+        prueba: { type: boolean, default: false, description: Llamada de prueba (equivale a la cabecera `X-Llamada-Prueba`). }
 
     LlamadaIniciadaResponse:
       type: object
@@ -1348,6 +1392,7 @@ components:
           additionalProperties: true
         transcripcion: { type: [string, 'null'] }
         registradoEn: { type: string, format: date-time }
+        prueba: { type: boolean, description: Registrado en una llamada de prueba. }
 
     LlamadaDetalle:
       type: object
@@ -1370,6 +1415,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EventoLlamada'
+        prueba: { type: boolean, description: Llamada de prueba. }
 
     ValidacionTelefonoRequest:
       type: object
@@ -1392,7 +1438,7 @@ components:
       type: object
       required: [validacionId, resultado, mensaje, esCliente]
       properties:
-        validacionId: { type: integer, format: int64, description: Id en AGENTEIATT01. }
+        validacionId: { type: [integer, 'null'], format: int64, description: Id en AGENTEIATT01; null en una llamada de prueba (no se registra). }
         resultado: { $ref: '#/components/schemas/ResultadoValidacionTelefono' }
         mensaje: { type: string }
         esCliente: { type: boolean, description: true solo con CONTACTO_VALIDADO. }

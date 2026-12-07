@@ -8,12 +8,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import pe.cobranza.api.campana.OfertaCampana.Moneda;
 import pe.cobranza.api.cntsec.CampanaCntsecRepositorio;
 import pe.cobranza.api.cntsec.CampanaCntsecRepositorio.TipoCampana;
 import pe.cobranza.api.config.ErrorHandler.NegocioException;
+import pe.cobranza.api.config.LlamadaPrueba;
 import pe.cobranza.api.config.PoliticaDescuentos;
 
 import java.math.BigDecimal;
@@ -50,7 +52,8 @@ public class PromesaCampanaController {
 
     @PostMapping
     @Transactional
-    public PromesaCampanaResponse registrar(@Valid @RequestBody PromesaCampanaRequest req) {
+    public PromesaCampanaResponse registrar(@Valid @RequestBody PromesaCampanaRequest req,
+                                            @RequestHeader(name = LlamadaPrueba.CABECERA, defaultValue = "false") boolean prueba) {
         var hoy = LocalDate.now();
         if (req.fechaPrimerPago().isBefore(hoy) || req.fechaPrimerPago().isAfter(hoy.plusDays(diasMaxPrimerPago))) {
             throw new NegocioException(HttpStatus.BAD_REQUEST,
@@ -76,9 +79,11 @@ public class PromesaCampanaController {
         BigDecimal montoCuota = oferta.montoPreaprobado()
                 .divide(BigDecimal.valueOf(req.cuotas()), 2, RoundingMode.HALF_UP);
 
-        var promesa = repo.save(new PromesaCampana(req.documento().trim(), campana.deudaId(), campana.operacion(),
+        var nueva = new PromesaCampana(req.documento().trim(), campana.deudaId(), campana.operacion(),
                 campana.campanaId(), oferta.moneda().name(), req.cuotas(), oferta.montoPreaprobado(), montoCuota,
-                req.fechaPrimerPago(), req.callId()));
+                req.fechaPrimerPago(), req.callId());
+        nueva.marcarPrueba(prueba); // llamada de prueba (cabecera X-Llamada-Prueba)
+        var promesa = repo.save(nueva);
         return new PromesaCampanaResponse(promesa.getId(), campana.deudaId(), campana.operacion(),
                 campana.campanaId(), oferta.moneda(), req.cuotas(), oferta.montoPreaprobado(), montoCuota,
                 req.fechaPrimerPago(), "Promesa de pago registrada.");
