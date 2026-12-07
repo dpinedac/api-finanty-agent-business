@@ -12,6 +12,7 @@ import pe.cobranza.api.cntsec.ClienteCntsec;
 import pe.cobranza.api.cntsec.ClienteCntsecRepositorio;
 import pe.cobranza.api.cntsec.ValidacionLlamadaCntsecRepositorio;
 import pe.cobranza.api.config.ErrorHandler.NegocioException;
+import pe.cobranza.api.config.LlamadaPrueba;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -48,10 +49,13 @@ public class TelefonoController {
     /**
      * El validador registra a quién pertenece el número marcado y cómo fue la llamada en la tabla AGENTEIATT01
      * de CNTSEC. No modifica los teléfonos del cliente. Un callId solo se registra una vez (409 si se repite).
+     * En una llamada de prueba (cabecera {@value LlamadaPrueba#CABECERA}) no se escribe en CNTSEC: se responde
+     * con {@code validacionId = null} para que el agente siga su flujo.
      */
     @PostMapping("/validacion")
     @ResponseStatus(HttpStatus.CREATED)
-    public ValidacionResponse registrar(@Valid @RequestBody ValidacionRequest req) {
+    public ValidacionResponse registrar(@Valid @RequestBody ValidacionRequest req,
+                                        @RequestHeader(name = LlamadaPrueba.CABECERA, defaultValue = "false") boolean prueba) {
         LocalDateTime inicio = req.inicioLlamada() == null ? LocalDateTime.now() : req.inicioLlamada();
         LocalDateTime fin = req.finLlamada();
         Integer duracion = req.duracionSegundos();
@@ -65,6 +69,10 @@ public class TelefonoController {
         }
         var v = new ValidacionTelefono(req.documento().trim(), req.telefono().trim(), req.resultado(), req.callId().trim(),
                 inicio, fin, duracion, req.resumen());
+        if (prueba) {
+            return new ValidacionResponse(null, v.resultado(),
+                    "Llamada de prueba: la validación no se registra en AGENTEIATT01.", v.esCliente(), v.duracionSegundos());
+        }
         Long clienteId = clientes.porDocumento(v.documento()).map(ClienteCntsec::clienteId).orElse(null);
         try {
             long id = validaciones.insertar(v, clienteId);

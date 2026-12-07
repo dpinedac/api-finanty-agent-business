@@ -35,6 +35,9 @@ public class PromesaCampana {
     @Column(nullable = false)
     private LocalDate fechaPrimerPago;
     private String callId;
+    /** Parte de una llamada de prueba (cabecera X-Llamada-Prueba): se excluye de reportes y lecturas. */
+    @Column(name = "es_prueba", nullable = false)
+    private boolean esPrueba = false;
     private LocalDateTime creadaEn = LocalDateTime.now();
 
     protected PromesaCampana() {}
@@ -54,4 +57,8 @@ public class PromesaCampana {
     }
 
     public Long getId() { return id; }
+    public String getCallId() { return callId; }
+
+    public boolean isEsPrueba() { return esPrueba; }
+    public void marcarPrueba(boolean prueba) { this.esPrueba = prueba; }
 }

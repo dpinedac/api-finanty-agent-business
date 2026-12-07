@@ -63,7 +63,8 @@ BEGIN
         monto_cuota          NUMERIC(12,2) NULL,
         fecha_primer_pago    DATE          NULL,
         call_id              NVARCHAR(255) NULL,  -- correlación con la llamada del discador
-        creada_en            DATETIME2     NULL
+        creada_en            DATETIME2     NULL,
+        es_prueba            BIT DEFAULT 0 NOT NULL   -- 1 = llamada de prueba (cabecera X-Llamada-Prueba)
     );
     CREATE INDEX IX_promesa_pago_deuda ON agenteia.promesa_pago (deuda_id);
     CREATE INDEX IX_promesa_pago_call_id ON agenteia.promesa_pago (call_id);
@@ -85,7 +86,8 @@ BEGIN
         monto_cuota       NUMERIC(12,2) NOT NULL,
         fecha_primer_pago DATE          NOT NULL,
         call_id           NVARCHAR(255) NULL,      -- correlación con la llamada del discador
-        creada_en         DATETIME2     NULL
+        creada_en         DATETIME2     NULL,
+        es_prueba         BIT DEFAULT 0 NOT NULL   -- 1 = llamada de prueba (cabecera X-Llamada-Prueba)
     );
     CREATE INDEX IX_promesa_campana_documento ON agenteia.promesa_campana (documento);
     CREATE INDEX IX_promesa_campana_call_id ON agenteia.promesa_campana (call_id);
@@ -107,7 +109,8 @@ BEGIN
         campana     NVARCHAR(100) NULL,
         guion_hash  NVARCHAR(64)  NULL,
         inicio      DATETIME2     NOT NULL,
-        fin         DATETIME2     NULL        -- se fija al registrar el resultado
+        fin         DATETIME2     NULL,        -- se fija al registrar el resultado
+        es_prueba   BIT DEFAULT 0 NOT NULL   -- 1 = llamada de prueba (cabecera X-Llamada-Prueba)
     );
     CREATE INDEX IX_llamada_documento ON agenteia.llamada (documento, inicio);
 END;
@@ -136,7 +139,8 @@ BEGIN
         guion_hash           NVARCHAR(64)   NULL,
         transcripcion        NVARCHAR(MAX)  NULL,  -- conversación completa
         resumen_estructurado NVARCHAR(MAX)  NULL,  -- JSON definido por cada perfil
-        creado_en            DATETIME2      NULL
+        creado_en            DATETIME2      NULL,
+        es_prueba            BIT DEFAULT 0 NOT NULL   -- 1 = llamada de prueba (cabecera X-Llamada-Prueba)
     );
     CREATE INDEX IX_resultado_llamada_call_id ON agenteia.resultado_llamada (call_id);
     CREATE INDEX IX_resultado_llamada_documento ON agenteia.resultado_llamada (documento, creado_en);
@@ -154,7 +158,8 @@ BEGIN
         motivo      NVARCHAR(255) NULL,
         call_id     NVARCHAR(255) NULL,
         estado      NVARCHAR(20)  NOT NULL,   -- PENDIENTE | PROGRAMADA
-        creada_en   DATETIME2     NULL
+        creada_en   DATETIME2     NULL,
+        es_prueba   BIT DEFAULT 0 NOT NULL   -- 1 = llamada de prueba (cabecera X-Llamada-Prueba)
     );
     CREATE INDEX IX_rellamada_estado_fecha ON agenteia.rellamada (estado, fecha_hora);
     CREATE INDEX IX_rellamada_documento ON agenteia.rellamada (documento);

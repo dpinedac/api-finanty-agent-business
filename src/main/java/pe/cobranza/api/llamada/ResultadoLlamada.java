@@ -39,6 +39,9 @@ public class ResultadoLlamada {
     @Nationalized // nvarchar(max) en specs/sql/esquema_propio.sql
     private String resumenEstructurado;
     private LocalDateTime creadoEn = LocalDateTime.now();
+    /** Parte de una llamada de prueba (cabecera X-Llamada-Prueba): se excluye de reportes y lecturas. */
+    @Column(name = "es_prueba", nullable = false)
+    private boolean esPrueba = false;
 
     protected ResultadoLlamada() {}
 
@@ -66,4 +69,6 @@ public class ResultadoLlamada {
     public String getTranscripcion() { return transcripcion; }
     public String getResumenEstructurado() { return resumenEstructurado; }
     public LocalDateTime getCreadoEn() { return creadoEn; }
+    public boolean isEsPrueba() { return esPrueba; }
+    public void marcarPrueba(boolean prueba) { this.esPrueba = prueba; }
 }

@@ -19,6 +19,9 @@ public class Rellamada {
     @Column(nullable = false, length = 20)
     private Estado estado = Estado.PENDIENTE;
     private LocalDateTime creadaEn = LocalDateTime.now();
+    /** Parte de una llamada de prueba (cabecera X-Llamada-Prueba): se excluye de reportes y lecturas. */
+    @Column(name = "es_prueba", nullable = false)
+    private boolean esPrueba = false;
 
     protected Rellamada() {}
 
@@ -36,4 +39,7 @@ public class Rellamada {
     public String getCallId() { return callId; }
     public Estado getEstado() { return estado; }
     public LocalDateTime getCreadaEn() { return creadaEn; }
+
+    public boolean isEsPrueba() { return esPrueba; }
+    public void marcarPrueba(boolean prueba) { this.esPrueba = prueba; }
 }

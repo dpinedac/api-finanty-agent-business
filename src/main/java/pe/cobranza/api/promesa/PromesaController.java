@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import pe.cobranza.api.config.ErrorHandler.NegocioException;
+import pe.cobranza.api.config.LlamadaPrueba;
 import pe.cobranza.api.oferta.OfertaService;
 
 import java.math.BigDecimal;
@@ -31,10 +32,13 @@ public class PromesaController {
     public record PromesaResponse(Long promesaId, int cuotas, BigDecimal montoTotal, BigDecimal montoCuota,
                                   LocalDate fechaPrimerPago, String mensaje) {}
 
-    /** El monto se recalcula en el servidor: el agente no puede inventar montos. */
+    /**
+     * El monto se recalcula en el servidor: el agente no puede inventar montos. En una llamada de prueba (cabecera
+     * {@value LlamadaPrueba#CABECERA}) la promesa queda marcada y la deuda no cambia de estado.
+     */
     @PostMapping
     @Transactional
-    public PromesaResponse registrar(@Valid @RequestBody PromesaRequest req) {
+    public PromesaResponse registrar(@Valid @RequestBody PromesaRequest req, @RequestHeader(name = LlamadaPrueba.CABECERA, defaultValue = "false") boolean prueba) {
         var hoy = LocalDate.now();
         int maxDias = ofertas.politica().diasMaxPrimerPago();
         if (req.fechaPrimerPago().isBefore(hoy) || req.fechaPrimerPago().isAfter(hoy.plusDays(maxDias))) {
@@ -43,9 +47,13 @@ public class PromesaController {
         }
         var oferta = ofertas.calcular(req.documento(), req.deudaId(), req.cuotas());
         var deuda = ofertas.deudaDelCliente(req.documento(), req.deudaId());
-        var promesa = repo.save(new PromesaPago(deuda, oferta.cuotas(), oferta.porcentajeDescuento(),
-                oferta.montoConDescuento(), oferta.montoCuota(), req.fechaPrimerPago(), req.callId()));
-        deuda.setEstado("CON_PROMESA");
+        var nueva = new PromesaPago(deuda, oferta.cuotas(), oferta.porcentajeDescuento(),
+                oferta.montoConDescuento(), oferta.montoCuota(), req.fechaPrimerPago(), req.callId());
+        nueva.marcarPrueba(prueba);
+        var promesa = repo.save(nueva);
+        if (!prueba) {
+            deuda.setEstado("CON_PROMESA");
+        }
         return new PromesaResponse(promesa.getId(), oferta.cuotas(), oferta.montoConDescuento(),
                 oferta.montoCuota(), req.fechaPrimerPago(), "Promesa de pago registrada.");
     }
