@@ -3,16 +3,21 @@ package pe.cobranza.api.cliente;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "cliente")
+@Table(name = "TM_CLIENTE")
 public class Cliente {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "iId")
     private Long id;
-    @Column(nullable = false, unique = true, length = 15)
+    @Column(name = "vDocumento", nullable = false, unique = true, length = 15)
     private String documento;
+    @Column(name = "vNombres")
     private String nombres;
+    @Column(name = "vApellidos")
     private String apellidos;
+    @Column(name = "vTelefono")
     private String telefono;
     /** Dato de control para validar identidad por teléfono. */
+    @Column(name = "iAnioNacimiento")
     private Integer anioNacimiento;
 
     public Long getId() { return id; }

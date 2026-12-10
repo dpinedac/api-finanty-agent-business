@@ -5,29 +5,31 @@ import java.time.LocalDateTime;
 
 /** Inicio y fin de una llamada atendida por el agente IA. Se correlaciona por callId con el discador. */
 @Entity
-@Table(name = "llamada")
+@Table(name = "TT_LLAMADA")
 public class Llamada {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "iId")
     private Long id;
-    @Column(nullable = false, unique = true, length = 64)
+    @Column(name = "vCallId", nullable = false, unique = true, length = 64)
     private String callId;
-    @Column(nullable = false, length = 15)
+    @Column(name = "vDocumento", nullable = false, length = 15)
     private String documento;
-    @Column(nullable = false, length = 20)
+    @Column(name = "vTelefono", nullable = false, length = 20)
     private String telefono;
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(name = "vPerfil", nullable = false, length = 20)
     private Perfil perfil;
-    @Column(length = 100)
+    @Column(name = "vCampana", length = 100)
     private String campana;
-    @Column(length = 64)
+    @Column(name = "vGuionHash", length = 64)
     private String guionHash;
-    @Column(nullable = false)
+    @Column(name = "dInicio", nullable = false)
     private LocalDateTime inicio = LocalDateTime.now();
     /** Se fija al registrar el resultado. */
+    @Column(name = "dFin")
     private LocalDateTime fin;
     /** Parte de una llamada de prueba (cabecera X-Llamada-Prueba): se excluye de reportes y lecturas. */
-    @Column(name = "es_prueba", nullable = false)
+    @Column(name = "bEsPrueba", nullable = false)
     private boolean esPrueba = false;
 
     protected Llamada() {}

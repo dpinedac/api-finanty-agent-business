@@ -4,8 +4,8 @@
 # `./mvnw test` nunca toca una BD real.
 spring:
   datasource:
-    # Mismo esquema que en SQL Server (agenteia, default_schema de application.yml)
-    url: jdbc:h2:mem:cobranza-test;DB_CLOSE_DELAY=-1;INIT=CREATE SCHEMA IF NOT EXISTS agenteia\;SET SCHEMA agenteia
+    # Mismo esquema que en SQL Server (dbo de FNTAgent, default_schema de application.yml)
+    url: jdbc:h2:mem:cobranza-test;DB_CLOSE_DELAY=-1;INIT=CREATE SCHEMA IF NOT EXISTS dbo\;SET SCHEMA dbo
     username: sa
     password: ""
   jpa:
@@ -17,7 +17,7 @@ spring:
       # Datos sintéticos de src/main/resources/data.sql (solo H2)
       mode: always
 
-# CNTSEC simulada en H2 con datos sintéticos (cntsec-h2.sql); el registro de gestión se prueba contra esa copia.
+# CNTSEC simulada en H2 con datos sintéticos (cntsec-h2.sql), solo lectura.
 cntsec:
   datasource:
     host: h2

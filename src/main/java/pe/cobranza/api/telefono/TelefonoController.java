@@ -5,12 +5,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
-import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import pe.cobranza.api.cntsec.ClienteCntsec;
-import pe.cobranza.api.cntsec.ClienteCntsecRepositorio;
-import pe.cobranza.api.cntsec.ValidacionLlamadaCntsecRepositorio;
 import pe.cobranza.api.config.ErrorHandler.NegocioException;
 import pe.cobranza.api.config.LlamadaPrueba;
 
@@ -21,12 +18,10 @@ import java.time.LocalDateTime;
 @RequestMapping("/api/v1/telefonos")
 public class TelefonoController {
 
-    private final ValidacionLlamadaCntsecRepositorio validaciones;
-    private final ClienteCntsecRepositorio clientes;
+    private final ValidacionLlamadaRepository validaciones;
 
-    public TelefonoController(ValidacionLlamadaCntsecRepositorio validaciones, ClienteCntsecRepositorio clientes) {
+    public TelefonoController(ValidacionLlamadaRepository validaciones) {
         this.validaciones = validaciones;
-        this.clientes = clientes;
     }
 
     /**
@@ -47,9 +42,10 @@ public class TelefonoController {
                                      boolean esCliente, Integer duracionSegundos) {}
 
     /**
-     * El validador registra a quién pertenece el número marcado y cómo fue la llamada en la tabla AGENTEIATT01
-     * de CNTSEC. No modifica los teléfonos del cliente. Un callId solo se registra una vez (409 si se repite).
-     * En una llamada de prueba (cabecera {@value LlamadaPrueba#CABECERA}) no se escribe en CNTSEC: se responde
+     * El validador registra a quién pertenece el número marcado y cómo fue la llamada en la tabla
+     * TT_VALIDACION_LLAMADA de FNTAgent (con el documento; ya no consulta CNTSEC). No modifica los teléfonos del
+     * cliente. Un callId solo se registra una vez (409 si se repite).
+     * En una llamada de prueba (cabecera {@value LlamadaPrueba#CABECERA}) no se escribe nada: se responde
      * con {@code validacionId = null} para que el agente siga su flujo.
      */
     @PostMapping("/validacion")
@@ -71,13 +67,16 @@ public class TelefonoController {
                 inicio, fin, duracion, req.resumen());
         if (prueba) {
             return new ValidacionResponse(null, v.resultado(),
-                    "Llamada de prueba: la validación no se registra en AGENTEIATT01.", v.esCliente(), v.duracionSegundos());
+                    "Llamada de prueba: la validación no se registra en TT_VALIDACION_LLAMADA.", v.esCliente(), v.duracionSegundos());
         }
-        Long clienteId = clientes.porDocumento(v.documento()).map(ClienteCntsec::clienteId).orElse(null);
+        if (validaciones.existsByCallId(v.callId())) {
+            throw new NegocioException(HttpStatus.CONFLICT, "Ya existe una validación para ese callId");
+        }
         try {
-            long id = validaciones.insertar(v, clienteId);
+            long id = validaciones.saveAndFlush(new ValidacionLlamada(v)).getId();
             return new ValidacionResponse(id, v.resultado(), "Validación registrada.", v.esCliente(), v.duracionSegundos());
-        } catch (DuplicateKeyException e) {
+        } catch (DataIntegrityViolationException e) {
+            // Dos registros simultáneos del mismo callId: el índice único de vCallId rechaza el segundo.
             throw new NegocioException(HttpStatus.CONFLICT, "Ya existe una validación para ese callId");
         }
     }

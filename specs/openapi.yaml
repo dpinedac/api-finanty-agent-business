@@ -19,8 +19,8 @@ info:
 
     **Llamadas de prueba** (0.4.0): un supervisor puede originar desde el discador una llamada real de prueba.
     agent-voice envía entonces la cabecera opcional `X-Llamada-Prueba: true` en cada escritura. Lo registrado queda
-    con `prueba = true` (columna `es_prueba`), el listado de rellamadas no lo devuelve por defecto, la validación no
-    se escribe en `AGENTEIATT01` y la promesa no cambia el estado de la deuda. Sin la cabecera, todo sigue igual.
+    con `prueba = true` (columna `bEsPrueba`), el listado de rellamadas no lo devuelve por defecto, la validación no
+    se escribe en `TT_VALIDACION_LLAMADA` y la promesa no cambia el estado de la deuda. Sin la cabecera, todo sigue igual.
   contact:
     name: Finanty · Sistemas
 servers:
@@ -668,13 +668,13 @@ paths:
     post:
       tags: [Teléfonos]
       operationId: registrarValidacionTelefono
-      summary: Registra el resultado de la llamada de validación en CNTSEC
+      summary: Registra el resultado de la llamada de validación
       description: |
         Lo envía el perfil validador al cerrar la llamada. Guarda en la tabla propia del agente
-        `AGENTEIATT01` de CNTSEC: cliente, teléfono, fecha en que contestó, fecha en que colgó, duración,
-        resumen, si es o no el cliente y fecha de registro. No escribe en las tablas de CobraTwo.
+        `TT_VALIDACION_LLAMADA` de FNTAgent: documento, teléfono, fecha en que contestó, fecha en que colgó,
+        duración, resumen, si es o no el cliente y fecha de registro. No escribe en CNTSEC (CobraTwo).
         `resultado` usa el subconjunto de tipificaciones propio de la validación.
-        En una llamada de prueba (`X-Llamada-Prueba: true`) **no se escribe en CNTSEC**: responde 201 con
+        En una llamada de prueba (`X-Llamada-Prueba: true`) **no se escribe nada**: responde 201 con
         `validacionId: null` para que el agente siga su flujo.
       parameters:
         - $ref: '#/components/parameters/LlamadaPrueba'
@@ -978,7 +978,7 @@ components:
         default: false
       description: |
         `true` cuando la petición es parte de una llamada de prueba originada por un supervisor desde el discador.
-        Lo registrado queda marcado (`es_prueba`) y no se modifican datos del cliente (ver la descripción general).
+        Lo registrado queda marcado (`bEsPrueba`) y no se modifican datos del cliente (ver la descripción general).
     Documento:
       name: documento
       in: path
@@ -1421,7 +1421,7 @@ components:
       type: object
       required: [documento, telefono, resultado, callId]
       description: |
-        Se registra en la tabla `AGENTEIATT01` (`TT_VALIDACION_LLAMADA_IA`) de CNTSEC. `inicioLlamada` es el momento
+        Se registra en la tabla `TT_VALIDACION_LLAMADA` de FNTAgent. `inicioLlamada` es el momento
         en que contestaron y `finLlamada` el momento en que colgaron (hora local, ISO-8601). Si falta `inicioLlamada`
         se usa la hora del servidor; la duración se calcula entre ambos salvo que se envíe `duracionSegundos`.
       properties:
@@ -1438,7 +1438,7 @@ components:
       type: object
       required: [validacionId, resultado, mensaje, esCliente]
       properties:
-        validacionId: { type: [integer, 'null'], format: int64, description: Id en AGENTEIATT01; null en una llamada de prueba (no se registra). }
+        validacionId: { type: [integer, 'null'], format: int64, description: Id en TT_VALIDACION_LLAMADA; null en una llamada de prueba (no se registra). }
         resultado: { $ref: '#/components/schemas/ResultadoValidacionTelefono' }
         mensaje: { type: string }
         esCliente: { type: boolean, description: true solo con CONTACTO_VALIDADO. }

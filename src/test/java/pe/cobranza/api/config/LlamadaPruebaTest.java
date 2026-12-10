@@ -4,10 +4,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import pe.cobranza.api.PruebaApi;
-import pe.cobranza.api.cntsec.CntsecJdbc;
 import pe.cobranza.api.deuda.DeudaRepository;
 import pe.cobranza.api.promesa.PromesaCampanaRepository;
 import pe.cobranza.api.promesa.PromesaRepository;
+import pe.cobranza.api.telefono.ValidacionLlamadaRepository;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -20,12 +20,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Llamada de prueba: con la cabecera X-Llamada-Prueba lo registrado queda marcado, el discador no ve sus
- * rellamadas, la validación no se escribe en AGENTEIATT01 y la promesa no cambia el estado de la deuda.
+ * rellamadas, la validación no se escribe en TT_VALIDACION_LLAMADA y la promesa no cambia el estado de la deuda.
  */
 class LlamadaPruebaTest extends PruebaApi {
 
     @Autowired
-    CntsecJdbc cntsec;
+    ValidacionLlamadaRepository validaciones;
     @Autowired
     DeudaRepository deudas;
     @Autowired
@@ -74,7 +74,7 @@ class LlamadaPruebaTest extends PruebaApi {
     }
 
     @Test
-    @DisplayName("La validación de una llamada de prueba responde 201 sin escribir en AGENTEIATT01")
+    @DisplayName("La validación de una llamada de prueba responde 201 sin escribir en TT_VALIDACION_LLAMADA")
     void validacionDePruebaNoEscribeEnCntsec() throws Exception {
         String callId = nuevoCallId();
         mvc.perform(postJson("/api/v1/telefonos/validacion", """
@@ -86,9 +86,7 @@ class LlamadaPruebaTest extends PruebaApi {
                 .andExpect(jsonPath("$.esCliente").value(true))
                 .andExpect(jsonPath("$.duracionSegundos").value(30));
 
-        Integer filas = cntsec.sql().sql("SELECT COUNT(*) FROM AGENTEIATT01 WHERE TT01SCALLID = :callId")
-                .param("callId", callId).query(Integer.class).single();
-        assertThat(filas).isZero();
+        assertThat(validaciones.existsByCallId(callId)).isFalse();
     }
 
     @Test

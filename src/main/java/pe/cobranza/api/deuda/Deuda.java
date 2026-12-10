@@ -6,21 +6,26 @@ import pe.cobranza.api.cliente.Cliente;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "deuda")
+@Table(name = "TM_DEUDA")
 public class Deuda {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "iId")
     private Long id;
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
-    @JoinColumn(name = "cliente_id")
+    @JoinColumn(name = "iClienteId")
     private Cliente cliente;
+    @Column(name = "vProducto")
     private String producto;
+    @Column(name = "vEntidadOrigen")
     private String entidadOrigen;
-    @Column(precision = 12, scale = 2)
+    @Column(name = "nSaldoCapital", precision = 12, scale = 2)
     private BigDecimal saldoCapital;
-    @Column(precision = 12, scale = 2)
+    @Column(name = "nSaldoTotal", precision = 12, scale = 2)
     private BigDecimal saldoTotal;
+    @Column(name = "iDiasMora")
     private int diasMora;
     /** VIGENTE, CON_PROMESA, PAGADA */
+    @Column(name = "vEstado")
     private String estado;
 
     public Long getId() { return id; }

@@ -11,33 +11,37 @@ import java.time.LocalDateTime;
  * quedan sus identificadores y los montos que el servidor calculó al registrar la promesa.
  */
 @Entity
-@Table(name = "promesa_campana")
+@Table(name = "TT_PROMESA_CAMPANA")
 public class PromesaCampana {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "iId")
     private Long id;
-    @Column(nullable = false, length = 15)
+    @Column(name = "vDocumento", nullable = false, length = 15)
     private String documento;
     /** TM15NDEUID de CobraTwo. */
-    @Column(nullable = false)
+    @Column(name = "iDeudaId", nullable = false)
     private long deudaId;
+    @Column(name = "iOperacion")
     private Long operacion;
     /** TM16NCPNID de CobraTwo. */
-    @Column(nullable = false)
+    @Column(name = "iCampanaId", nullable = false)
     private int campanaId;
-    @Column(nullable = false, length = 10)
+    @Column(name = "vMoneda", nullable = false, length = 10)
     private String moneda;
-    @Column(nullable = false)
+    @Column(name = "iCuotas", nullable = false)
     private int cuotas;
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(name = "nMontoTotal", nullable = false, precision = 12, scale = 2)
     private BigDecimal montoTotal;
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(name = "nMontoCuota", nullable = false, precision = 12, scale = 2)
     private BigDecimal montoCuota;
-    @Column(nullable = false)
+    @Column(name = "dFechaPrimerPago", nullable = false)
     private LocalDate fechaPrimerPago;
+    @Column(name = "vCallId")
     private String callId;
     /** Parte de una llamada de prueba (cabecera X-Llamada-Prueba): se excluye de reportes y lecturas. */
-    @Column(name = "es_prueba", nullable = false)
+    @Column(name = "bEsPrueba", nullable = false)
     private boolean esPrueba = false;
+    @Column(name = "dCreadaEn")
     private LocalDateTime creadaEn = LocalDateTime.now();
 
     protected PromesaCampana() {}

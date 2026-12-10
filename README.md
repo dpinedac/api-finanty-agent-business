@@ -4,7 +4,7 @@ Este repositorio es la pieza **business-api** del producto Agente Conversacional
 
 ## Stack
 
-Java 21 + Spring Boot 4 (Web MVC, Data JPA, Validation). Tablas propias en **SQL Server**, esquema `agenteia` de la BD CNTSEC (desarrollo FNTSRVD4, producción FNTSRV17 con el perfil `prod`); **H2** en memoria solo para las pruebas (`./mvnw test`) y el perfil `h2` sin red.
+Java 21 + Spring Boot 4 (Web MVC, Data JPA, Validation). Tablas propias en **SQL Server**, BD **FNTAgent** (esquema `dbo`, tablas `TM_`/`TT_`; desarrollo FNTSRVD4, producción FNTSRV17 con el perfil `prod`); **H2** en memoria solo para las pruebas (`./mvnw test`) y el perfil `h2` sin red.
 
 ## Contrato
 
@@ -15,7 +15,7 @@ El contrato OpenAPI 3.1 está en [`specs/openapi.yaml`](specs/openapi.yaml) y se
 Requiere JDK 21 o superior. Maven viene incluido con el wrapper (`mvnw` / `mvnw.cmd`), así que no hace falta tenerlo en el PATH.
 
 ```bash
-./mvnw spring-boot:run                                   # desarrollo: esquema agenteia en FNTSRVD4 (ver sección siguiente)
+./mvnw spring-boot:run                                   # desarrollo: FNTAgent en FNTSRVD4 (ver sección siguiente)
 # o: ./mvnw package && java -jar target/business-api-0.1.0.jar   (producción: --spring.profiles.active=prod)
 # pruebas (siempre H2): ./mvnw test
 ```
@@ -26,19 +26,17 @@ Queda en `http://localhost:8085` (`SERVER_PORT`). Sin red: perfil `h2` (H2 en me
 
 ## Desarrollo contra la BD de desarrollo
 
-Las tablas propias de la API (llamadas, eventos, resultados, promesas, rellamadas, clientes y deudas de negociación y el depósito de configuración del agente) viven en el **esquema `agenteia` de la BD CNTSEC**, separadas de las tablas de CobraTwo (`dbo`), que la API solo lee. Sin perfil la API apunta a **FNTSRVD4**; el perfil `prod` cambia el servidor a **FNTSRV17**. Hibernate no toca el esquema (`ddl-auto: none`, sin datos sintéticos) y `GuardaEsquema` aborta el arranque si alguien configura `create-drop` o `SQL_INIT_MODE=always` fuera de H2.
+Las tablas propias de la API (llamadas, eventos, resultados, promesas, rellamadas, clientes y deudas de negociación y el depósito de configuración del agente) viven en la **BD FNTAgent** (esquema `dbo`), separadas de CNTSEC, la BD de CobraTwo, que la API solo lee. Sin perfil la API apunta a **FNTSRVD4**; el perfil `prod` cambia el servidor a **FNTSRV17**. Hibernate no toca el esquema (`ddl-auto: none`, sin datos sintéticos) y `GuardaEsquema` aborta el arranque si alguien configura `create-drop` o `SQL_INIT_MODE=always` fuera de H2.
 
-1. Crear el esquema y las tablas una sola vez por servidor (idempotentes; ambos crean `agenteia` si no existe), en este orden:
-   1. [`specs/sql/esquema_propio.sql`](specs/sql/esquema_propio.sql): las ocho tablas del núcleo (`cliente`, `deuda`, `promesa_pago`, `promesa_campana`, `llamada`, `evento_llamada`, `resultado_llamada`, `rellamada`) con PK, FK e índices.
-   2. [`specs/sql/config_agente.sql`](specs/sql/config_agente.sql): las cuatro tablas del depósito de configuración del agente.
-
-   En FNTSRVD4 ya están creadas (2026-11-26). En FNTSRV17 se ejecutan los mismos dos scripts.
-2. Credenciales por entorno (sin valores en el repositorio). Por defecto la BD propia usa las mismas de CNTSEC:
+1. La DBA crea las tablas una sola vez por servidor (FNTSRVD4 y FNTSRV17) con [`specs/sql/fntagent/01_crear_tablas_fntagent.sql`](specs/sql/fntagent/01_crear_tablas_fntagent.sql): idempotente, 13 tablas (`TM_` maestras, incluida la configuración del agente; `TT_` transaccionales) con PK, FK e índices. Columnas con prefijo por tipo de dato: `i` int/bigint, `v` varchar/nvarchar, `d` date/datetime/datetime2, `n` numeric, `b` bit.
+2. Credenciales por entorno (sin valores en el repositorio). FNTAgent usa su propio usuario (lo entrega la DBA), sin valor por defecto:
 
    ```bash
+   export DB_USER='<usuario_fntagent>'
+   export DB_PASSWORD='<contraseña_fntagent>'
    export CNTSEC_USER='<usuario>'
    export CNTSEC_PASSWORD='<contraseña>'
-   # Opcionales: DB_USER / DB_PASSWORD (otras credenciales para agenteia), DB_HOST, DB_BASE (CNTSEC), DB_ESQUEMA (agenteia) o DB_URL completa
+   # Opcionales: DB_HOST, DB_BASE (FNTAgent), DB_ESQUEMA (dbo) o DB_URL completa
    export COBRANZA_API_KEY='<clave_compartida_con_el_agente>'
    ```
 
@@ -69,10 +67,10 @@ Toda clave, URL o parámetro se lee de variables de entorno con placeholders en 
 |---|---|---|---|
 | `COBRANZA_API_KEY` | `cobranza.api-key` | `dev-key-cambiar` | Clave compartida con el agente (`X-API-Key`) |
 | `SERVER_PORT` | `server.port` | `8085` | Puerto HTTP |
-| `DB_URL` | `spring.datasource.url` | `jdbc:sqlserver://${DB_HOST}:1433;databaseName=${DB_BASE};...` | URL completa de la BD propia; normalmente basta con `DB_HOST` (FNTSRVD4; FNTSRV17 con `prod`) y `DB_BASE` (CNTSEC). Las pruebas la ignoran: usan siempre H2 (perfil `test`) |
-| `DB_USER` / `DB_PASSWORD` | `spring.datasource.username` / `password` | las de CNTSEC (`CNTSEC_USER` / `CNTSEC_PASSWORD`) | Credenciales de las tablas propias, si se separan de las de CNTSEC |
-| `DB_ESQUEMA` | `spring.jpa.properties.hibernate.default_schema` | `agenteia` | Esquema de las tablas propias |
-| `JPA_DDL_AUTO` / `SQL_INIT_MODE` | `spring.jpa.hibernate.ddl-auto` / `spring.sql.init.mode` | `none` / `never` (`create-drop` / `always` solo en el perfil `h2` y en las pruebas) | `GuardaEsquema` aborta el arranque si se usan valores destructivos fuera de H2. El esquema lo crean los scripts de `specs/sql` |
+| `DB_URL` | `spring.datasource.url` | `jdbc:sqlserver://${DB_HOST}:1433;databaseName=${DB_BASE};...` | URL completa de la BD propia; normalmente basta con `DB_HOST` (FNTSRVD4; FNTSRV17 con `prod`) y `DB_BASE` (FNTAgent). Las pruebas la ignoran: usan siempre H2 (perfil `test`) |
+| `DB_USER` / `DB_PASSWORD` | `spring.datasource.username` / `password` | vacío (obligatorias) | Usuario de FNTAgent que entrega la DBA (lectura y escritura); nunca en el repositorio |
+| `DB_ESQUEMA` | `spring.jpa.properties.hibernate.default_schema` | `dbo` | Esquema de las tablas propias |
+| `JPA_DDL_AUTO` / `SQL_INIT_MODE` | `spring.jpa.hibernate.ddl-auto` / `spring.sql.init.mode` | `none` / `never` (`create-drop` / `always` solo en el perfil `h2` y en las pruebas) | `GuardaEsquema` aborta el arranque si se usan valores destructivos fuera de H2. El esquema lo crea la DBA con `specs/sql/fntagent/01_crear_tablas_fntagent.sql` |
 | `CNTSEC_HOST` | `cntsec.datasource.host` | `FNTSRVD4` (desarrollo) | Servidor SQL Server de CNTSEC. El perfil `prod` (`application-prod.yml`) cambia solo este valor |
 | `CNTSEC_URL` | `cntsec.datasource.url` | `jdbc:sqlserver://${CNTSEC_HOST}:1433;databaseName=CNTSEC;...` | URL completa; solo hace falta para una BD distinta, por ejemplo sin red: `jdbc:h2:mem:cntsec;MODE=MSSQLServer;DB_CLOSE_DELAY=-1` |
 | `CNTSEC_USER` / `CNTSEC_PASSWORD` | `cntsec.datasource.username` / `password` | vacío | Credenciales de CNTSEC; nunca en el repositorio |
@@ -103,7 +101,7 @@ Los tramos de descuento y la reducción por cuotas son listas y se mantienen en 
 | GET | `/api/v1/llamadas/{callId}` | La llamada con su último resultado (`null` si no cerró) y sus eventos en orden cronológico. `404` si no fue registrada |
 | POST | `/api/v1/llamadas/{callId}/eventos` | Registra cada herramienta ejecutada: `herramienta`, `argumentos` (JSON), `respuesta` (JSON), `timestamp` opcional. `404` si la llamada no existe |
 | POST | `/api/v1/llamadas/{callId}/resultado` | Tipificación final con `resumen` opcional. Campos aditivos opcionales: `guionHash`, `transcripcion` (texto largo) y `resumenEstructurado` (JSON). Si la llamada fue registrada, fija su fin |
-| POST | `/api/v1/telefonos/validacion` | Resultado de la llamada de validación, guardado en `AGENTEIATT01` de CNTSEC: `documento`, `telefono`, `resultado`, `callId` y opcionales `inicioLlamada` (contestó), `finLlamada` (colgó), `duracionSegundos` y `resumen`. Devuelve `esCliente` y la duración. `201`; `409` si el `callId` ya fue registrado |
+| POST | `/api/v1/telefonos/validacion` | Resultado de la llamada de validación, guardado en `TT_VALIDACION_LLAMADA` de FNTAgent: `documento`, `telefono`, `resultado`, `callId` y opcionales `inicioLlamada` (contestó), `finLlamada` (colgó), `duracionSegundos` y `resumen`. Devuelve `esCliente` y la duración. `201`; `409` si el `callId` ya fue registrado |
 
 Tipificaciones aceptadas en el resultado de llamada: `PROMESA_PAGO`, `RELLAMADA`, `RECHAZO`, `TERCERO`, `NUMERO_EQUIVOCADO`, `TRANSFERIDO`, `SIN_VALIDAR`, `OTRO`, `CONTACTO_VALIDADO`, `NO_EXISTE`, `INFORMADO`, `PROMESA_SIMPLE`. El mapeo a las tipificaciones del discador vive en back-discador.
 
@@ -115,7 +113,7 @@ Flujo del validador en una llamada: el discador consulta `GET /clientes/{documen
 
 ## Configuración del agente (depósito versionado) — OBSOLETO
 
-> Las tablas del depósito viven en el esquema `agenteia` junto al resto de tablas propias ([`specs/sql/config_agente.sql`](specs/sql/config_agente.sql)). La consola de agent-voice guarda aquí su configuración con `CONSOLA_ALMACEN=business_api` (modo del servidor): publicado, borradores y versiones de cada perfil y de la global.
+> Las tablas del depósito (`TM_CONFIG_AGENTE_*`) viven en FNTAgent junto al resto de tablas propias ([`specs/sql/fntagent/01_crear_tablas_fntagent.sql`](specs/sql/fntagent/01_crear_tablas_fntagent.sql)). La consola de agent-voice guarda aquí su configuración con `CONSOLA_ALMACEN=business_api` (modo del servidor): publicado, borradores y versiones de cada perfil y de la global.
 
 Los prompts, el guion y los `config.yaml` de cada perfil de agent-voice, más `global.yaml`, ya no viven en archivos del servidor del agente: se guardan en la **BD propia** de esta API, por **ámbito** (`global` o el nombre de un perfil: `validador`, `seguimiento`, `negociador` o los que se creen). Cada ámbito tiene versiones numeradas 1..n, inmutables (la publicada es la de mayor número) y a lo sumo un borrador. Una versión o borrador es un mapa `nombreArchivo -> contenido` con nombres permitidos `prompt.md`, `guion.json`, `config.yaml` y `global.yaml`, texto UTF-8 de hasta 256 KB por archivo. El ámbito cumple `^[a-z][a-z0-9_-]{0,31}$`. La consola de agent-voice escribe; agent-voice lee. Paquete `pe.cobranza.api.configuracionagente`.
 
@@ -134,7 +132,7 @@ Los prompts, el guion y los `config.yaml` de cada perfil de agent-voice, más `g
 
 Tablas (BD propia): `config_agente_version` (único `(ambito, numero)`) y `config_agente_version_archivo` (PK `(version_id, nombre)`); `config_agente_borrador` (PK `ambito`) y `config_agente_borrador_archivo` (PK `(ambito, nombre)`).
 
-> **Persistencia.** La configuración persiste en SQL Server (esquema `agenteia`). Solo con el perfil `h2` se pierde al reiniciar la API; agent-voice la vuelve a sembrar desde sus archivos cuando el ámbito no existe (`GET /{ambito}` responde `404`).
+> **Persistencia.** La configuración persiste en SQL Server (BD FNTAgent). Solo con el perfil `h2` se pierde al reiniciar la API; agent-voice la vuelve a sembrar desde sus archivos cuando el ámbito no existe (`GET /{ambito}` responde `404`).
 
 ## Política de descuentos
 
@@ -149,8 +147,8 @@ Se define en `src/main/resources/application.yml`, bajo `cobranza.politica`:
 
 La API tiene dos fuentes de datos:
 
-- **BD propia** (esquema `agenteia` de CNTSEC): clientes y deudas de negociación, promesas, llamadas, eventos, resultados, rellamadas y depósito de configuración del agente. FNTSRVD4 en desarrollo y FNTSRV17 en producción; H2 solo en las pruebas y el perfil `h2`. Las validaciones de teléfono no van aquí sino en `AGENTEIATT01` (dbo) de CNTSEC.
-- **CNTSEC** (`CNTSEC_HOST`): la BD de CobraTwo. Por defecto el servidor de desarrollo `FNTSRVD4`; el perfil `prod` (`application-prod.yml`) cambia el servidor a `FNTSRV17` para CNTSEC y para `agenteia`. Se consulta con SQL nativo (`pe.cobranza.api.cntsec`), con un pool de **solo lectura** salvo que se habilite el registro de gestión. La API nunca crea tablas en `dbo`.
+- **BD propia** (FNTAgent, esquema `dbo`): clientes y deudas de negociación, promesas, llamadas, eventos, resultados, rellamadas, validaciones del perfil validador (`TT_VALIDACION_LLAMADA`) y depósito de configuración del agente. FNTSRVD4 en desarrollo y FNTSRV17 en producción; H2 solo en las pruebas y el perfil `h2`.
+- **CNTSEC** (`CNTSEC_HOST`): la BD de CobraTwo. Por defecto el servidor de desarrollo `FNTSRVD4`; el perfil `prod` (`application-prod.yml`) cambia el servidor a `FNTSRV17` para CNTSEC y para FNTAgent. Se consulta con SQL nativo (`pe.cobranza.api.cntsec`), solo lectura: la API no escribe ni crea tablas en CNTSEC.
 
 Tablas de CNTSEC que usa el validador (nomenclatura CobraTwo, sinónimo legible entre paréntesis):
 
@@ -159,33 +157,38 @@ Tablas de CNTSEC que usa el validador (nomenclatura CobraTwo, sinónimo legible 
 | `COBTM08` (`TM_CLIENTECB`) | Cliente por documento: nombres, apellidos, fecha de nacimiento, situación | fallecido = 423 |
 | `COBTM15` (`TM_DEUDACB`) | Solo para saber si hay deuda vigente | vigente = 417 |
 | `COBTT02` (`TT_NEGOCIACIONCB`) | Si hay negociación vigente no se llama | vigente = 554 |
-| `AGENTEIATT01` (`TT_VALIDACION_LLAMADA_IA`) | **Tabla propia del agente**, la única en la que la API escribe: cliente, teléfono, fecha en que contestó, fecha en que colgó, duración, resumen, es o no el cliente y fecha de registro. Se crea con `specs/sql/AGENTEIATT01.sql` (ya ejecutado en FNTSRVD4; pendiente en producción) | — |
 
-No se escribe en `COBTT01` ni en ninguna otra tabla de CobraTwo.
+No se escribe en `COBTT01` ni en ninguna otra tabla de CobraTwo. La validación de cada llamada del validador se guarda en `TT_VALIDACION_LLAMADA` de FNTAgent (antes `AGENTEIATT01` de CNTSEC), con el documento, sin el id de cliente de CobraTwo.
 
 Para desarrollo o pruebas sin acceso a la red: `CNTSEC_URL=jdbc:h2:mem:cntsec;MODE=MSSQLServer;DB_CLOSE_DELAY=-1` y `CNTSEC_INIT_SCRIPT=classpath:cntsec-h2.sql` levantan una CNTSEC simulada con los mismos documentos sintéticos de `data.sql` más un fallecido (`33445566`), uno sin deuda vigente (`55667788`) y uno con negociación vigente (`10293847`). Las pruebas usan esa copia.
 
 ## SQL Server (BD propia)
 
-Un único camino: **desarrollo y producción = SQL Server, esquema `agenteia` de CNTSEC (FNTSRVD4 / FNTSRV17); pruebas = H2**. Las credenciales llegan por entorno (no hay credenciales nuevas en el repositorio), Hibernate no toca el esquema (`ddl-auto: none`) y no se cargan datos sintéticos.
+Un único camino: **desarrollo y producción = SQL Server, BD FNTAgent esquema `dbo` (FNTSRVD4 / FNTSRV17); pruebas = H2**. Las credenciales llegan por entorno (no hay credenciales nuevas en el repositorio), Hibernate no toca el esquema (`ddl-auto: none`) y no se cargan datos sintéticos.
 
-El esquema lo crean [`specs/sql/esquema_propio.sql`](specs/sql/esquema_propio.sql) y [`specs/sql/config_agente.sql`](specs/sql/config_agente.sql), idempotentes y con tipos coherentes con las entidades JPA (`nvarchar`, `datetime2`, `nvarchar(max)` para transcripción, resumen estructurado, JSON de eventos y archivos de configuración, `numeric(12,2)` para montos):
+El esquema lo crea [`specs/sql/fntagent/01_crear_tablas_fntagent.sql`](specs/sql/fntagent/01_crear_tablas_fntagent.sql), idempotente y con tipos coherentes con las entidades JPA (`nvarchar`, `datetime2`, `nvarchar(max)` para transcripción, resumen estructurado, JSON de eventos y archivos de configuración, `numeric(12,2)` para montos):
 
 | Tabla | Entidad | Índices además de la PK |
 |---|---|---|
-| `cliente` | `Cliente` | único `documento` |
-| `deuda` | `Deuda` | `cliente_id` (FK a `cliente`) |
-| `promesa_pago` | `PromesaPago` | `deuda_id` (FK a `deuda`), `call_id` |
-| `llamada` | `Llamada` | único `call_id`; `documento, inicio` |
-| `evento_llamada` | `EventoLlamada` | `call_id` |
-| `resultado_llamada` | `ResultadoLlamada` | `call_id`; `documento, creado_en` |
-| `rellamada` | `Rellamada` | `estado, fecha_hora`; `documento`; `call_id` |
+| `TM_CLIENTE` | `Cliente` | único `vDocumento` |
+| `TM_DEUDA` | `Deuda` | `iClienteId` (FK a `TM_CLIENTE`) |
+| `TM_CONFIG_AGENTE_VERSION` (+ `_ARCHIVO`) | `ConfigAgenteVersion` | único `vAmbito, iNumero` |
+| `TM_CONFIG_AGENTE_BORRADOR` (+ `_ARCHIVO`) | `ConfigAgenteBorrador` | — |
+| `TT_PROMESA_PAGO` | `PromesaPago` | `iDeudaId` (FK a `TM_DEUDA`), `vCallId` |
+| `TT_PROMESA_CAMPANA` | `PromesaCampana` | `vDocumento`; `vCallId` |
+| `TT_LLAMADA` | `Llamada` | único `vCallId`; `vDocumento, dInicio` |
+| `TT_EVENTO_LLAMADA` | `EventoLlamada` | `vCallId` |
+| `TT_RESULTADO_LLAMADA` | `ResultadoLlamada` | `vCallId`; `vDocumento, dCreadoEn` |
+| `TT_RELLAMADA` | `Rellamada` | `vEstado, dFechaHora`; `vDocumento`; `vCallId` |
+| `TT_VALIDACION_LLAMADA` | `ValidacionLlamada` | único `vCallId`; `vDocumento, dInicio` |
 
-`EsquemaPropioSqlServerTest` garantiza que los scripts y las entidades no se desalineen: los ejecuta en H2 (`MODE=MSSQLServer`, esquema `agenteia`), valida el núcleo con Hibernate y el dialecto de SQL Server (`ddl-auto: validate`) y comprueba que no falte ni sobre ninguna columna en las doce tablas. Al añadir o cambiar una entidad hay que actualizar el script (y aplicarlo en FNTSRVD4 y FNTSRV17) o la prueba falla.
+Los nombres de tabla y columna se escriben tal cual en `@Table`/`@Column` (estrategia física `PhysicalNamingStrategyStandardImpl`).
+
+`EsquemaPropioSqlServerTest` garantiza que el script y las entidades no se desalineen: lo ejecuta en H2 (`MODE=MSSQLServer`, esquema `dbo`), valida con Hibernate y el dialecto de SQL Server (`ddl-auto: validate`), comprueba que no falte ni sobre ninguna columna en las trece tablas y que cada columna lleve su prefijo de tipo. Al añadir o cambiar una entidad hay que actualizar el script (y aplicarlo en FNTSRVD4 y FNTSRV17) o la prueba falla.
 
 ## Datos sintéticos
 
-Solo con H2 (pruebas y perfil `h2`) se cargan desde `src/main/resources/data.sql`; en SQL Server las tablas `cliente` y `deuda` nacen vacías. Son datos ficticios: nunca uses datos reales de deudores en desarrollo (Ley 29733).
+Solo con H2 (pruebas y perfil `h2`) se cargan desde `src/main/resources/data.sql`; en SQL Server las tablas `TM_CLIENTE` y `TM_DEUDA` nacen vacías. Son datos ficticios: nunca uses datos reales de deudores en desarrollo (Ley 29733).
 
 | Documento | Nombre | Año de nacimiento | Deudas |
 |---|---|---|---|
@@ -193,7 +196,7 @@ Solo con H2 (pruebas y perfil `h2`) se cargan desde `src/main/resources/data.sql
 | 70123456 | María Quispe Huamán | 1992 | 1 (S/ 2,100, 450 días de mora) |
 | 10293847 | Jorge Salazar Prado | 1978 | 2 (S/ 15,200, 1,250 días; S/ 6,400, 700 días) |
 
-Con el perfil `h2` los datos están en memoria: al reiniciar la API se borra todo lo registrado y puedes repetir la prueba. Sin perfil lo registrado persiste en el esquema `agenteia` de FNTSRVD4.
+Con el perfil `h2` los datos están en memoria: al reiniciar la API se borra todo lo registrado y puedes repetir la prueba. Sin perfil lo registrado persiste en FNTAgent de FNTSRVD4.
 
 ## Pruebas
 

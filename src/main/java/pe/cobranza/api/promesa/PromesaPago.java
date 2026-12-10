@@ -8,24 +8,30 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "promesa_pago")
+@Table(name = "TT_PROMESA_PAGO")
 public class PromesaPago {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "iId")
     private Long id;
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
-    @JoinColumn(name = "deuda_id")
+    @JoinColumn(name = "iDeudaId")
     private Deuda deuda;
+    @Column(name = "iCuotas")
     private int cuotas;
+    @Column(name = "iPorcentajeDescuento")
     private int porcentajeDescuento;
-    @Column(precision = 12, scale = 2)
+    @Column(name = "nMontoTotal", precision = 12, scale = 2)
     private BigDecimal montoTotal;
-    @Column(precision = 12, scale = 2)
+    @Column(name = "nMontoCuota", precision = 12, scale = 2)
     private BigDecimal montoCuota;
+    @Column(name = "dFechaPrimerPago")
     private LocalDate fechaPrimerPago;
+    @Column(name = "vCallId")
     private String callId;
     /** Parte de una llamada de prueba (cabecera X-Llamada-Prueba): se excluye de reportes y lecturas. */
-    @Column(name = "es_prueba", nullable = false)
+    @Column(name = "bEsPrueba", nullable = false)
     private boolean esPrueba = false;
+    @Column(name = "dCreadaEn")
     private LocalDateTime creadaEn = LocalDateTime.now();
 
     protected PromesaPago() {}

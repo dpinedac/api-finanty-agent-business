@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 
 /**
  * Resultado de validar a quién pertenece el teléfono marcado, con los tiempos de la llamada.
- * Lo registra el perfil validador en la tabla AGENTEIATT01 (TT_VALIDACION_LLAMADA_IA) de CNTSEC.
+ * Lo registra el perfil validador en la tabla TT_VALIDACION_LLAMADA de FNTAgent ({@link ValidacionLlamada}).
  */
 public record ValidacionTelefono(String documento, String telefono, Resultado resultado, String callId,
                                  LocalDateTime inicioLlamada, LocalDateTime finLlamada, Integer duracionSegundos,

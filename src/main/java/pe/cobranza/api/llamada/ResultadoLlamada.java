@@ -5,7 +5,7 @@ import org.hibernate.annotations.Nationalized;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "resultado_llamada")
+@Table(name = "TT_RESULTADO_LLAMADA")
 public class ResultadoLlamada {
     /**
      * Catálogo de tipificaciones del agente. Las ocho primeras son de la fase 1;
@@ -20,27 +20,34 @@ public class ResultadoLlamada {
     }
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "iId")
     private Long id;
+    @Column(name = "vCallId")
     private String callId;
+    @Column(name = "vDocumento")
     private String documento;
     @Enumerated(EnumType.STRING)
+    @Column(name = "vTipificacion")
     private Tipificacion tipificacion;
-    @Column(length = 2000)
+    @Column(name = "vResumen", length = 2000)
     private String resumen;
     /** Hash del guion de campaña que interpretó el agente (aditivo). */
-    @Column(length = 64)
+    @Column(name = "vGuionHash", length = 64)
     private String guionHash;
     /** Transcripción completa de la conversación (aditivo). */
     @Lob
-    @Nationalized // nvarchar(max) en specs/sql/esquema_propio.sql
+    @Nationalized // nvarchar(max) en specs/sql/fntagent/01_crear_tablas_fntagent.sql
+    @Column(name = "vTranscripcion")
     private String transcripcion;
     /** Resumen estructurado en JSON, definido por cada perfil del agente (aditivo). */
     @Lob
-    @Nationalized // nvarchar(max) en specs/sql/esquema_propio.sql
+    @Nationalized // nvarchar(max) en specs/sql/fntagent/01_crear_tablas_fntagent.sql
+    @Column(name = "vResumenEstructurado")
     private String resumenEstructurado;
+    @Column(name = "dCreadoEn")
     private LocalDateTime creadoEn = LocalDateTime.now();
     /** Parte de una llamada de prueba (cabecera X-Llamada-Prueba): se excluye de reportes y lecturas. */
-    @Column(name = "es_prueba", nullable = false)
+    @Column(name = "bEsPrueba", nullable = false)
     private boolean esPrueba = false;
 
     protected ResultadoLlamada() {}

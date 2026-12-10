@@ -4,23 +4,29 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "rellamada")
+@Table(name = "TT_RELLAMADA")
 public class Rellamada {
     /** PENDIENTE hasta que el discador la tome; PROGRAMADA se reserva para un endpoint aditivo futuro. */
     public enum Estado { PENDIENTE, PROGRAMADA }
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "iId")
     private Long id;
+    @Column(name = "vDocumento")
     private String documento;
+    @Column(name = "dFechaHora")
     private LocalDateTime fechaHora;
+    @Column(name = "vMotivo")
     private String motivo;
+    @Column(name = "vCallId")
     private String callId;
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(name = "vEstado", nullable = false, length = 20)
     private Estado estado = Estado.PENDIENTE;
+    @Column(name = "dCreadaEn")
     private LocalDateTime creadaEn = LocalDateTime.now();
     /** Parte de una llamada de prueba (cabecera X-Llamada-Prueba): se excluye de reportes y lecturas. */
-    @Column(name = "es_prueba", nullable = false)
+    @Column(name = "bEsPrueba", nullable = false)
     private boolean esPrueba = false;
 
     protected Rellamada() {}

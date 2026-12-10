@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 /**
  * Pool propio hacia CNTSEC, separado del DataSource principal de la API (el de las tablas propias).
  * No se expone como bean DataSource para no interferir con la autoconfiguración de JPA.
- * La API solo lee las tablas de CobraTwo y escribe únicamente en su propia tabla AGENTEIATT01.
+ * Solo lectura: la API consulta las tablas de CobraTwo y no escribe en CNTSEC (sus tablas propias están en FNTAgent).
  */
 @Component
 public class CntsecJdbc implements AutoCloseable {

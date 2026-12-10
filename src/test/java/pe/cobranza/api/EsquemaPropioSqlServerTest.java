@@ -30,47 +30,47 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * specs/sql/esquema_propio.sql y specs/sql/config_agente.sql son la única forma de crear las tablas propias en
- * SQL Server (esquema agenteia de CNTSEC, ddl-auto: none). Esta prueba los ejecuta en H2 en modo de compatibilidad
- * SQL Server y luego hace que Hibernate,
+ * specs/sql/fntagent/01_crear_tablas_fntagent.sql es la única forma de crear las tablas propias en SQL Server
+ * (BD FNTAgent, esquema dbo, ddl-auto: none; lo ejecuta la DBA). Esta prueba lo ejecuta en H2 en modo de
+ * compatibilidad SQL Server y luego hace que Hibernate,
  * con el dialecto de SQL Server, valide el esquema contra las entidades JPA (lo mismo que ddl-auto: validate).
  * Además compara columna a columna cada tabla del script con su entidad, para que no falte ni sobre ninguna.
  *
- * Diferencia de sintaxis que se salta de forma explícita y acotada (documentada en la cabecera del script):
- * las guardas de idempotencia T-SQL (`IF OBJECT_ID(...) IS NULL`, `BEGIN`, `END;`) y la creación del esquema
- * (`IF SCHEMA_ID(...)` + `EXEC('CREATE SCHEMA ...')`), que H2 no entiende; el esquema lo crea la prueba.
- * Todo lo demás se ejecuta tal cual.
+ * Diferencias de sintaxis que se saltan de forma explícita y acotada: las guardas de idempotencia T-SQL
+ * (`IF OBJECT_ID(...) IS NULL`, `BEGIN`, `END;`), `USE FNTAgent;` y los separadores de lote `GO`, que H2 no
+ * entiende, y el nombre de las restricciones DEFAULT (`CONSTRAINT DF_x DEFAULT v` pasa a `DEFAULT v`); el esquema
+ * dbo lo crea la prueba. Todo lo demás se ejecuta tal cual.
  */
 class EsquemaPropioSqlServerTest {
 
-    private static final Path SCRIPT = Path.of("specs/sql/esquema_propio.sql");
-    private static final Path SCRIPT_CONFIG = Path.of("specs/sql/config_agente.sql");
-    private static final String ESQUEMA = "agenteia";
+    private static final Path SCRIPT = Path.of("specs/sql/fntagent/01_crear_tablas_fntagent.sql");
+    private static final String ESQUEMA = "dbo";
     private static final String PAQUETE_CONFIG = "pe.cobranza.api.configuracionagente";
 
-    /** H2 en modo SQL Server; los scripts usan el esquema agenteia, que se crea antes de ejecutarlos. */
+    /** H2 en modo SQL Server; el script usa el esquema dbo, que se crea antes de ejecutarlo. */
     private static final String URL = "jdbc:h2:mem:esquema_propio;MODE=MSSQLServer;DB_CLOSE_DELAY=-1";
     private static final String URL_ESQUEMA = URL + ";SCHEMA=" + ESQUEMA;
 
     private static final Pattern GUARDA = Pattern.compile(
-            "^(IF OBJECT_ID\\(.*\\) IS NULL|IF SCHEMA_ID\\(.*\\) IS NULL|EXEC\\('CREATE SCHEMA .*'\\);?|BEGIN|END;?)$",
+            "^(IF OBJECT_ID\\(.*\\) IS NULL|USE FNTAgent;?|GO|BEGIN|END;?)$",
             Pattern.CASE_INSENSITIVE);
 
+    private static final Pattern DEFAULT_CON_NOMBRE = Pattern.compile("CONSTRAINT\\s+DF_\\w+\\s+DEFAULT");
+
     @Test
-    @DisplayName("esquema_propio.sql + config_agente.sql crean en H2 (MODE=MSSQLServer) un esquema que Hibernate valida contra las entidades, columna a columna")
+    @DisplayName("01_crear_tablas_fntagent.sql crea en H2 (MODE=MSSQLServer) un esquema que Hibernate valida contra las entidades, columna a columna")
     void hibernateValidaElEsquemaCreadoPorElScript() throws Exception {
         try (Connection con = DriverManager.getConnection(URL, "sa", "")) {
             try (var st = con.createStatement()) {
                 st.execute("CREATE SCHEMA IF NOT EXISTS " + ESQUEMA);
                 st.execute("SET SCHEMA " + ESQUEMA);
             }
-            List<String> sentencias = new ArrayList<>(sentenciasEjecutables(SCRIPT));
-            sentencias.addAll(sentenciasEjecutables(SCRIPT_CONFIG));
+            List<String> sentencias = sentenciasEjecutables(SCRIPT);
             for (String sentencia : sentencias) {
                 try (var st = con.createStatement()) {
                     st.execute(sentencia);
                 } catch (SQLException e) {
-                    throw new AssertionError("H2 (MODE=MSSQLServer) rechazó una sentencia de los scripts"
+                    throw new AssertionError("H2 (MODE=MSSQLServer) rechazó una sentencia del script"
                             + ":\n" + sentencia + "\n" + e.getMessage(), e);
                 }
             }
@@ -87,9 +87,9 @@ class EsquemaPropioSqlServerTest {
                     .applySetting(AvailableSettings.EXTRA_PHYSICAL_TABLE_TYPES, "BASE TABLE")
                     // Equivalente a spring.jpa.hibernate.ddl-auto=validate: tablas, columnas y tipos compatibles.
                     .applySetting(AvailableSettings.HBM2DDL_AUTO, "validate")
-                    // Las mismas estrategias de nombres que aplica Spring Boot (callId -> call_id).
+                    // La misma estrategia física de application.yml: nombres tal cual en @Table/@Column (vDocumento).
                     .applySetting(AvailableSettings.PHYSICAL_NAMING_STRATEGY,
-                            "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy")
+                            "org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl")
                     .applySetting(AvailableSettings.IMPLICIT_NAMING_STRATEGY,
                             "org.springframework.boot.hibernate.SpringImplicitNamingStrategy")
                     .build();
@@ -104,8 +104,7 @@ class EsquemaPropioSqlServerTest {
                 // Construir la SessionFactory ejecuta la validación; falla con SchemaManagementException si algo no cuadra.
                 metadata.buildSessionFactory().close();
 
-                Map<String, Set<String>> enScript = new TreeMap<>(columnasDelScript(SCRIPT));
-                enScript.putAll(columnasDelScript(SCRIPT_CONFIG));
+                Map<String, Set<String>> enScript = columnasDelScript(SCRIPT);
 
                 assertThat(enScript.keySet()).as("tablas del script vs. entidades").isEqualTo(enEntidades.keySet());
                 enScript.forEach((tabla, columnas) ->
@@ -117,17 +116,18 @@ class EsquemaPropioSqlServerTest {
     }
 
     @Test
-    @DisplayName("esquema_propio.sql cubre las ocho tablas del núcleo y config_agente.sql las cuatro del depósito de configuración, todas en agenteia")
-    void scriptsCubrenTodasLasTablasEnAgenteia() throws IOException {
-        assertThat(columnasDelScript(SCRIPT).keySet()).containsExactly("cliente", "deuda", "evento_llamada", "llamada",
-                "promesa_campana", "promesa_pago", "rellamada", "resultado_llamada");
-        assertThat(columnasDelScript(SCRIPT_CONFIG).keySet()).containsExactly("config_agente_borrador",
-                "config_agente_borrador_archivo", "config_agente_version", "config_agente_version_archivo");
-        for (Path script : List.of(SCRIPT, SCRIPT_CONFIG)) {
-            String texto = Files.readString(script, StandardCharsets.UTF_8);
-            assertThat(texto).as(script + " sin tablas en dbo").doesNotContain("dbo.");
-            assertThat(texto).as(script + " crea el esquema").contains("IF SCHEMA_ID('agenteia') IS NULL");
-        }
+    @DisplayName("El script crea las 13 tablas TM_/TT_ en dbo de FNTAgent, con columnas prefijadas por tipo de dato")
+    void scriptCubreTodasLasTablasConLaNomenclatura() throws IOException {
+        Map<String, Set<String>> tablas = columnasDelScript(SCRIPT);
+        assertThat(tablas.keySet()).containsExactly("tm_cliente", "tm_config_agente_borrador",
+                "tm_config_agente_borrador_archivo", "tm_config_agente_version", "tm_config_agente_version_archivo",
+                "tm_deuda", "tt_evento_llamada", "tt_llamada", "tt_promesa_campana", "tt_promesa_pago",
+                "tt_rellamada", "tt_resultado_llamada", "tt_validacion_llamada");
+        // Prefijo de cada columna: i (int/bigint), v (varchar/nvarchar), d (date/datetime), n (numeric), b (bit).
+        tablas.forEach((tabla, columnas) -> columnas.forEach(c ->
+                assertThat(c).as("prefijo de " + tabla + "." + c).matches("[ivdnb][a-z0-9]+")));
+        String texto = Files.readString(SCRIPT, StandardCharsets.UTF_8);
+        assertThat(texto).as("se ejecuta en la base FNTAgent").contains("USE FNTAgent;");
     }
 
     // ---------- utilidades ----------
@@ -140,7 +140,7 @@ class EsquemaPropioSqlServerTest {
         for (var bd : escaner.findCandidateComponents("pe.cobranza.api")) {
             clases.add(Class.forName(bd.getBeanClassName()));
         }
-        assertThat(clases).hasSize(10);
+        assertThat(clases).hasSize(11);
         assertThat(clases).filteredOn(c -> c.getName().startsWith(PAQUETE_CONFIG + ".")).hasSize(2);
         return clases;
     }
@@ -177,14 +177,21 @@ class EsquemaPropioSqlServerTest {
         return resultado;
     }
 
-    /** Quita comentarios y las guardas T-SQL de idempotencia; devuelve las sentencias separadas por ';'. */
+    /** Líneas del script sin los comentarios de bloque (barra-asterisco ... asterisco-barra). */
+    private static List<String> lineas(Path script) throws IOException {
+        String texto = Files.readString(script, StandardCharsets.UTF_8).replaceAll("(?s)/\\*.*?\\*/", "");
+        return texto.lines().toList();
+    }
+
+    /** Quita comentarios, `USE`, `GO` y las guardas T-SQL de idempotencia; devuelve las sentencias separadas por ';'. */
     private static List<String> sentenciasEjecutables(Path script) throws IOException {
         var sb = new StringBuilder();
-        for (String linea : Files.readAllLines(script, StandardCharsets.UTF_8)) {
+        for (String linea : lineas(script)) {
             String sinComentario = linea.contains("--") ? linea.substring(0, linea.indexOf("--")) : linea;
             String limpia = sinComentario.strip();
             if (limpia.isEmpty() || GUARDA.matcher(limpia).matches()) continue;
-            sb.append(sinComentario).append('\n');
+            // H2 no admite el nombre de una restricción DEFAULT (`CONSTRAINT DF_x DEFAULT v`): se quita solo el nombre.
+            sb.append(DEFAULT_CON_NOMBRE.matcher(sinComentario).replaceAll("DEFAULT")).append('\n');
         }
         List<String> sentencias = new ArrayList<>();
         for (String s : sb.toString().split(";")) {
@@ -197,7 +204,7 @@ class EsquemaPropioSqlServerTest {
     private static Map<String, Set<String>> columnasDelScript(Path script) throws IOException {
         Map<String, Set<String>> resultado = new TreeMap<>();
         String tablaActual = null;
-        for (String linea : Files.readAllLines(script, StandardCharsets.UTF_8)) {
+        for (String linea : lineas(script)) {
             String limpia = (linea.contains("--") ? linea.substring(0, linea.indexOf("--")) : linea).strip();
             if (limpia.isEmpty()) continue;
             if (limpia.toUpperCase().startsWith("CREATE TABLE ")) {

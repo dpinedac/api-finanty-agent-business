@@ -15,29 +15,30 @@ import java.util.Map;
  * La versión vigente del ámbito es la de mayor número.
  */
 @Entity
-@Table(name = "config_agente_version",
-        uniqueConstraints = @UniqueConstraint(name = "uq_config_agente_version", columnNames = {"ambito", "numero"}))
+@Table(name = "TM_CONFIG_AGENTE_VERSION",
+        uniqueConstraints = @UniqueConstraint(name = "UQ_TM_CONFIG_AGENTE_VERSION", columnNames = {"vAmbito", "iNumero"}))
 public class ConfigAgenteVersion {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "iId")
     private Long id;
-    @Column(nullable = false, length = 32)
+    @Column(name = "vAmbito", nullable = false, length = 32)
     private String ambito;
-    @Column(nullable = false)
+    @Column(name = "iNumero", nullable = false)
     private int numero;
-    @Column(nullable = false, length = 100)
+    @Column(name = "vAutor", nullable = false, length = 100)
     private String autor;
-    @Column(length = 500)
+    @Column(name = "vComentario", length = 500)
     private String comentario;
-    @Column(nullable = false)
+    @Column(name = "dFecha", nullable = false)
     private LocalDateTime fecha = LocalDateTime.now();
     /** nombreArchivo -> contenido (texto UTF-8). */
     @ElementCollection(fetch = FetchType.LAZY)
-    @CollectionTable(name = "config_agente_version_archivo", joinColumns = @JoinColumn(name = "version_id"))
-    @MapKeyColumn(name = "nombre", length = 32, nullable = false)
-    @MapKeyJdbcTypeCode(SqlTypes.VARCHAR) // la clave es varchar(32); @Nationalized es solo para el contenido
+    @CollectionTable(name = "TM_CONFIG_AGENTE_VERSION_ARCHIVO", joinColumns = @JoinColumn(name = "iVersionId"))
+    @MapKeyColumn(name = "vNombre", length = 32, nullable = false)
+    @MapKeyJdbcTypeCode(SqlTypes.NVARCHAR) // la clave es nvarchar(32); @Nationalized es solo para el contenido
     @Lob
-    @Nationalized // nvarchar(max) en SQL Server, como en specs/sql/config_agente.sql
-    @Column(name = "contenido", nullable = false)
+    @Nationalized // nvarchar(max) en SQL Server, como en specs/sql/fntagent/01_crear_tablas_fntagent.sql
+    @Column(name = "vContenido", nullable = false)
     private Map<String, String> archivos = new LinkedHashMap<>();
 
     protected ConfigAgenteVersion() {}

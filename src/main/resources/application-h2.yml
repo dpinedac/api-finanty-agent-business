@@ -1,9 +1,9 @@
 # Respaldo para trabajar SIN RED: java -jar app.jar --spring.profiles.active=h2
-# BD propia en H2 en memoria con datos sintéticos (data.sql), en el esquema agenteia como en SQL Server.
+# BD propia en H2 en memoria con datos sintéticos (data.sql), en el esquema dbo como en SQL Server.
 # CNTSEC sigue apuntando a FNTSRVD4 salvo que se defina CNTSEC_URL / CNTSEC_INIT_SCRIPT (p. ej. classpath:cntsec-h2.sql).
 spring:
   datasource:
-    url: jdbc:h2:mem:cobranza;DB_CLOSE_DELAY=-1;INIT=CREATE SCHEMA IF NOT EXISTS agenteia\;SET SCHEMA agenteia
+    url: jdbc:h2:mem:cobranza;DB_CLOSE_DELAY=-1;INIT=CREATE SCHEMA IF NOT EXISTS dbo\;SET SCHEMA dbo
     username: sa
     password: ""
   jpa:

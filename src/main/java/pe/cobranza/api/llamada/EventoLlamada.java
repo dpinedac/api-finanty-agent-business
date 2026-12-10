@@ -6,24 +6,27 @@ import java.time.LocalDateTime;
 
 /** Herramienta ejecutada por el agente durante la llamada, con sus argumentos y su respuesta en JSON. */
 @Entity
-@Table(name = "evento_llamada", indexes = @Index(name = "ix_evento_llamada_call_id", columnList = "call_id"))
+@Table(name = "TT_EVENTO_LLAMADA", indexes = @Index(name = "IX_TT_EVENTO_LLAMADA_vCallId", columnList = "vCallId"))
 public class EventoLlamada {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "iId")
     private Long id;
-    @Column(nullable = false, length = 64)
+    @Column(name = "vCallId", nullable = false, length = 64)
     private String callId;
-    @Column(nullable = false, length = 100)
+    @Column(name = "vHerramienta", nullable = false, length = 100)
     private String herramienta;
     /** JSON serializado tal como lo envió el agente. */
     @Lob
-    @Nationalized // nvarchar(max) en specs/sql/esquema_propio.sql
+    @Nationalized // nvarchar(max) en specs/sql/fntagent/01_crear_tablas_fntagent.sql
+    @Column(name = "vArgumentos")
     private String argumentos;
     /** JSON serializado tal como lo envió el agente. */
     @Lob
-    @Nationalized // nvarchar(max) en specs/sql/esquema_propio.sql
+    @Nationalized // nvarchar(max) en specs/sql/fntagent/01_crear_tablas_fntagent.sql
+    @Column(name = "vRespuesta")
     private String respuesta;
     /** Momento de la ejecución (columna propia para no usar la palabra reservada TIMESTAMP). */
-    @Column(name = "ocurrido_en", nullable = false)
+    @Column(name = "dOcurridoEn", nullable = false)
     private LocalDateTime ocurridoEn;
 
     protected EventoLlamada() {}
