@@ -29,16 +29,14 @@ Queda en `http://localhost:8085` (`SERVER_PORT`). Sin red: perfil `h2` (H2 en me
 Las tablas propias de la API (llamadas, eventos, resultados, promesas, rellamadas, clientes y deudas de negociación y el depósito de configuración del agente) viven en la **BD FNTAgent** (esquema `dbo`), separadas de CNTSEC, la BD de CobraTwo, que la API solo lee. Sin perfil la API apunta a **FNTSRVD4**; el perfil `prod` cambia el servidor a **FNTSRV17**. Hibernate no toca el esquema (`ddl-auto: none`, sin datos sintéticos) y `GuardaEsquema` aborta el arranque si alguien configura `create-drop` o `SQL_INIT_MODE=always` fuera de H2.
 
 1. La DBA crea las tablas una sola vez por servidor (FNTSRVD4 y FNTSRV17) con [`specs/sql/fntagent/01_crear_tablas_fntagent.sql`](specs/sql/fntagent/01_crear_tablas_fntagent.sql): idempotente, 13 tablas (`TM_` maestras, incluida la configuración del agente; `TT_` transaccionales) con PK, FK e índices. Columnas con prefijo por tipo de dato: `i` int/bigint, `v` varchar/nvarchar, `d` date/datetime/datetime2, `n` numeric, `b` bit.
-2. Credenciales por entorno (sin valores en el repositorio). FNTAgent usa su propio usuario (lo entrega la DBA), sin valor por defecto:
+2. Servidor y credenciales: un archivo por entorno en `src/main/resources/`, versionado en el repositorio (por ahora no se usan variables de entorno):
 
-   ```bash
-   export DB_USER='<usuario_fntagent>'
-   export DB_PASSWORD='<contraseña_fntagent>'
-   export CNTSEC_USER='<usuario>'
-   export CNTSEC_PASSWORD='<contraseña>'
-   # Opcionales: DB_HOST, DB_BASE (FNTAgent), DB_ESQUEMA (dbo) o DB_URL completa
-   export COBRANZA_API_KEY='<clave_compartida_con_el_agente>'
-   ```
+   | Archivo | Perfil | Servidor |
+   |---|---|---|
+   | `application-dev.yml` | `dev` (por defecto, sin perfil activo) | FNTSRVD4 |
+   | `application-prod.yml` | `prod` | FNTSRV17 |
+
+   Cada uno lleva el usuario de FNTAgent (lo entrega la DBA), el de CNTSEC y la `cobranza.api-key`. Las pruebas (perfil `test`) no los usan.
 
 3. Arrancar:
 
@@ -47,7 +45,7 @@ Las tablas propias de la API (llamadas, eventos, resultados, promesas, rellamada
    java -jar target/business-api-0.1.0.jar --spring.profiles.active=prod   # producción (FNTSRV17)
    ```
 
-El script se comprueba en cada `./mvnw test`: `EsquemaPropioSqlServerTest` lo ejecuta en H2 en modo `MSSQLServer` y hace que Hibernate, con el dialecto de SQL Server, valide el esquema contra las entidades (`ddl-auto: validate`) y compare columna a columna. Con `docker compose` del workspace, el servicio `business-api` recibe estas mismas variables.
+El script se comprueba en cada `./mvnw test`: `EsquemaPropioSqlServerTest` lo ejecuta en H2 en modo `MSSQLServer` y hace que Hibernate, con el dialecto de SQL Server, valide el esquema contra las entidades (`ddl-auto: validate`) y compare columna a columna. Con `docker compose` del workspace, el perfil se elige con `BUSINESS_API_PROFILE` (por defecto `dev`).
 
 ## Autenticación
 
@@ -68,7 +66,7 @@ Toda clave, URL o parámetro se lee de variables de entorno con placeholders en 
 | `COBRANZA_API_KEY` | `cobranza.api-key` | `dev-key-cambiar` | Clave compartida con el agente (`X-API-Key`) |
 | `SERVER_PORT` | `server.port` | `8085` | Puerto HTTP |
 | `DB_URL` | `spring.datasource.url` | `jdbc:sqlserver://${DB_HOST}:1433;databaseName=${DB_BASE};...` | URL completa de la BD propia; normalmente basta con `DB_HOST` (FNTSRVD4; FNTSRV17 con `prod`) y `DB_BASE` (FNTAgent). Las pruebas la ignoran: usan siempre H2 (perfil `test`) |
-| `DB_USER` / `DB_PASSWORD` | `spring.datasource.username` / `password` | vacío (obligatorias) | Usuario de FNTAgent que entrega la DBA (lectura y escritura); nunca en el repositorio |
+| `DB_USER` / `DB_PASSWORD` | `spring.datasource.username` / `password` | vacío | Usuario de FNTAgent que entrega la DBA (lectura y escritura); hoy van en `application-<perfil>.yml` |
 | `DB_ESQUEMA` | `spring.jpa.properties.hibernate.default_schema` | `dbo` | Esquema de las tablas propias |
 | `JPA_DDL_AUTO` / `SQL_INIT_MODE` | `spring.jpa.hibernate.ddl-auto` / `spring.sql.init.mode` | `none` / `never` (`create-drop` / `always` solo en el perfil `h2` y en las pruebas) | `GuardaEsquema` aborta el arranque si se usan valores destructivos fuera de H2. El esquema lo crea la DBA con `specs/sql/fntagent/01_crear_tablas_fntagent.sql` |
 | `CNTSEC_HOST` | `cntsec.datasource.host` | `FNTSRVD4` (desarrollo) | Servidor SQL Server de CNTSEC. El perfil `prod` (`application-prod.yml`) cambia solo este valor |

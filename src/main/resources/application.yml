@@ -1,10 +1,14 @@
 # Toda clave, URL o parámetro se lee de variables de entorno; los valores por defecto son solo para desarrollo.
 server:
-  port: ${SERVER_PORT:8085}
+  port: ${SERVER_PORT:9123}
 
 spring:
   application:
     name: business-api
+  profiles:
+    # Sin perfil activo se usa `dev` (FNTSRVD4, application-dev.yml). Producción: perfil `prod` (FNTSRV17,
+    # application-prod.yml). Cada archivo de perfil lleva el servidor y las credenciales de su entorno.
+    default: dev
   datasource:
     # BD PROPIA de la API (llamadas, eventos, resultados, promesas, rellamadas, validaciones del validador y depósito de
     # configuración del agente): base FNTAgent, esquema dbo, tablas TM_/TT_. Las tablas de CobraTwo (BD CNTSEC) se

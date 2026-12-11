@@ -1,10 +1,23 @@
 # Producción: java -jar app.jar --spring.profiles.active=prod
 # Idéntico a desarrollo salvo el servidor: FNTSRV17 para CNTSEC (solo lectura) y para la BD propia FNTAgent.
-# Credenciales siempre por variables de entorno: CNTSEC_USER / CNTSEC_PASSWORD y DB_USER / DB_PASSWORD (FNTAgent).
-cntsec:
-  datasource:
-    host: ${CNTSEC_HOST:FNTSRV17}
-
+# Las credenciales de producción van en este archivo (por ahora no se usan variables de entorno).
 fntagent:
   datasource:
     host: ${DB_HOST:FNTSRV17}
+
+# FNTAgent (usuario que entrega la DBA) en FNTSRV17
+spring:
+  datasource:
+    username: Usr_FntAgentIA
+    password: F1n4ntyAgt01$2027_1$$
+
+# CNTSEC (CobraTwo, solo lectura) en FNTSRV17
+cntsec:
+  datasource:
+    host: ${CNTSEC_HOST:FNTSRV17}
+    username: Usr_API
+    password: concob2$2015
+
+# Clave compartida con agent-voice (cabecera X-API-Key)
+cobranza:
+  api-key: Y@LLG0TnT1BUr0N

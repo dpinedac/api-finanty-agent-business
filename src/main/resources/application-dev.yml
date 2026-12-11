@@ -1,0 +1,22 @@
+# Desarrollo (perfil por defecto): FNTSRVD4 para la BD propia FNTAgent y para CNTSEC (solo lectura).
+# Las credenciales de desarrollo van en este archivo (por ahora no se usan variables de entorno).
+fntagent:
+  datasource:
+    host: FNTSRVD4
+
+# FNTAgent (usuario que entrega la DBA) en FNTSRVD4
+spring:
+  datasource:
+    username: Usr_FntAgentIA
+    password: F1n4ntyAgt01$2027_1$$
+
+# CNTSEC (CobraTwo, solo lectura) en FNTSRVD4
+cntsec:
+  datasource:
+    host: FNTSRVD4
+    username: Usr_API
+    password: concob2$2015
+
+# Clave compartida con agent-voice (cabecera X-API-Key)
+cobranza:
+  api-key: dev-key-cambiar
